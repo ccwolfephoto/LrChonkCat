@@ -1,0 +1,60 @@
+# LrChonkCat requirements
+
+Status: draft for review. Related: [system design](../designs/system-design.md), [interface](../interfaces/plugin-analyzer.md), [implementation plan](../designs/implementation-plan.md).
+
+## Purpose
+
+Show a Lightroom Classic (LrC) user where the space used by their catalog goes, which of it can be recovered, and which folders are responsible.
+
+The folder is the finest level of detail. Per-photo findings and lists are excluded because they are unlikely to scale.
+
+## Goals
+
+| ID | Requirement |
+|---|---|
+| G1 | One Library menu item runs the analysis from inside LrC. |
+| G2 | The analyzer also runs from the command line without LrC. |
+| G3 | Graphical report in the default browser, viewable offline. |
+| G4 | Overview pie chart with drill-down: group, bloat type, folder and subfolder. |
+| G5 | Each bloat type shows size, estimated reclaimable size, confidence and advice. |
+| G6 | Edit history has its own page: bytes and steps by folder and capture year, and the distribution of steps per photo as counts. |
+| G7 | Edit history is summarized over the LrC folder tree, with drill-down and drill-up. |
+| G8 | Previews and smart previews have their own page and are never counted as catalog bloat. |
+| G9 | Advanced view with per-table and per-index SQLite statistics and the SQL behind them. |
+| G10 | Choice of snapshot analysis (default) or live read-only analysis. |
+
+## Scale
+
+Reference case: 180,000 images, a 16 GB `.lrcat` and 40 GB of previews. The analyzer reads data for every photo but reports only totals. Time and memory targets are set after Phase 2 measurements.
+
+## Platforms
+
+- macOS (Apple silicon and Intel) and Windows x64.
+- LrC from Adobe Creative Cloud. The Mac App Store build is sandboxed and is not supported.
+- The primary target is LrC 16.1. The minimum version is set after Phase 2; bulk history cleanup needs 16.0.
+- The SDK in the repo is 14.3; the 16.1 SDK is still to be added.
+
+## Safety
+
+- S1. The catalog and its sidecars are never written to, and no files are created beside them.
+- S2. Nothing is deleted or optimized automatically. The tool only advises and creates collections.
+- S3. Temporary catalog copies are removed after success, failure or cancellation. Copies left by a crash are removed at the next run.
+- S4. The only catalog changes are collections the user asks for, made through the LrC SDK.
+
+## Privacy
+
+- P1. No network access.
+- P2. Reports contain file paths and folder names. A redacted mode replaces them, for sharing.
+- P3. No real catalog or photo data is committed to the repository.
+
+## Later
+
+- L1. The photos of folders worth attention can be put into LrC collections (Phase 7).
+- L2. Choose any folder in the plugin dialog, with or without subfolders, and create a collection from its photos (Phase 8).
+
+## Non-goals
+
+- A desktop application window (Tauri).
+- Modifying the catalog database directly, or clearing history or previews for the user.
+- Analyzing the size of original photo files.
+- Comparing reports over time.
