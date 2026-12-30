@@ -2,9 +2,9 @@
 
 Status: draft for review. Related: [requirements](../specifications/requirements.md), [interface](../interfaces/plugin-analyzer.md), [implementation plan](implementation-plan.md).
 
-Statements marked **(unverified)** or `*` are assumptions to be tested in Phase 2.
+Statements marked **(unverified)** or `*` are assumptions to be tested in Phase 4.
 
-macOS comes first. Windows support is Phase 9, and the Windows notes below apply then.
+macOS comes first. Windows support is Phase 10, and the Windows notes below apply then.
 
 ## 1. Architecture
 
@@ -40,19 +40,19 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 
 ## 3. Flow
 
-1. The user picks Library > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
+1. The user picks Library > Plug-in Extras > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
 2. A dialog offers snapshot or live mode, remembered in `LrPrefs`.
 3. The plugin runs the analyzer with `LrTasks.execute` in an async task and shows progress from `progress.txt`.
 4. The plugin opens `report.html`.
 
-Added later (Phase 7):
+Added later (Phase 8):
 
 5. The plugin lists the finding categories with checkboxes. For each chosen finding the user sets how many of its largest folders to collect (default 10).
 6. The plugin looks up each folder with `catalog:getFolderByPath`, takes its own photos with `folder:getPhotos(false)`, creates the `ChonkCat` collection set and one collection per finding (`canReturnPrior=true`), and adds photos in chunks. Each chunk has its own `withWriteAccessDo`, with a cancellable `LrProgressScope` and `LrTasks.yield`.
 
 A collection holds **all** photos in the chosen folders, including ones that contribute little. Folders not found are skipped and counted.
 
-Open choice: a rerun adds to an existing collection. Whether to empty it first is to be decided in Phase 7.
+Open choice: a rerun adds to an existing collection. Whether to empty it first is to be decided in Phase 8.
 
 ## 4. Reading the catalog
 
@@ -77,12 +77,15 @@ Live mode has two limits, both shown to the user:
 | Group | Type | Measured from | Remedy |
 |---|---|---|---|
 | Catalog | Develop history | `Adobe_libraryImageDevelopHistoryStep`* | Clear History Steps (section 6), then Optimize Catalog |
-| Catalog | XMP metadata copies | `Adobe_AdditionalMetadata`* | Mostly inherent; report only |
-| Catalog | Develop settings, snapshots, virtual copies | settings and snapshot tables* | Delete unused snapshots and copies |
-| Catalog | Free pages and slack inside pages | freelist, `dbstat` unused | Optimize Catalog |
+| Catalog | XMP metadata copies (stored compressed) | `Adobe_AdditionalMetadata` | Normal cost per photo; report only |
+| Catalog | Develop settings | `Adobe_imageDevelopSettings` | Normal cost per photo; report only |
+| Catalog | Before-settings | `Adobe_imageDevelopBeforeSettings` | Report only; no remedy known |
+| Catalog | Snapshots and virtual copies | snapshot and image tables* | Delete unused ones |
+| Catalog | Free pages | freelist | Optimize Catalog |
 | Catalog | Plug-in, publish, keyword, face data | related tables* | Remove unused plug-ins, services, keywords |
 | Catalog | Rejected photos | flag in `Adobe_images`* | Remove from catalog |
 | Catalog | Indexes and core photo records | `dbstat` | Inherent; shown so totals add up |
+| Catalog | Unused space inside pages | `dbstat` unused | Not counted as recoverable |
 | WAL | Uncheckpointed `-wal` | file size | Quit LrC normally |
 | AI data | Masks, Denoise, Remove and other results in `.lrcat-data` | section 8 | Delete unneeded masks and AI edits; whether that frees space is to be tested |
 | Previews | Standard and 1:1 previews | `Previews.lrdata`, `previews.db`* | Discard 1:1, lower size or quality |
@@ -94,6 +97,8 @@ Live mode has two limits, both shown to the user:
 Rules:
 
 - Inherent data is not called bloat. "Reclaimable" is always labeled an estimate.
+- Unused space inside pages is not recoverable: on the test catalog, rebuilding the database saved 11 MB although 739 MB showed as unused ([notes](../background/first-look-test-catalog.md)). It appears in the advanced view only.
+- Findings are ranked by recoverable space. For history that is the steps LrC can clear, not the whole table.
 - Rows can overlap (a rejected photo also has history). Size totals count each byte once, by table. Cross-cutting findings such as rejected photos are listed but not added to totals.
 - Catalog space returns to disk only after Optimize Catalog.
 - Reconciliation: `dbstat` page sizes plus free pages should match the file size. Show any remainder as "Unclassified".
@@ -112,7 +117,7 @@ What this means for the design:
 - Estimate reclaimable bytes separately for both manual choices, if milestone steps can be identified*.
 - Advice says that clearing cannot be undone from the History panel and to back up the catalog first*.
 - On LrC older than 16.0, the report says that bulk cleanup needs an upgrade.
-- Pixel data from AI edits reportedly goes only when the history step or snapshot holding it is deleted ([article](https://www.lightroomqueen.com/whats-new-in-lightroom-2026-11/)); others report `.lrcat-data` not shrinking. Test in Phase 2.
+- Pixel data from AI edits reportedly goes only when the history step or snapshot holding it is deleted ([article](https://www.lightroomqueen.com/whats-new-in-lightroom-2026-11/)); others report `.lrcat-data` not shrinking. Test in Phase 3.
 - SDK 16.x reportedly adds `catalog:getRecordDevelopHistory` and `catalog:recordDevelopHistory` ([third-party notes](https://github.com/jimjohnbeebe-jpg/LrC_Autonomous_Gateway/issues/362)). The plugin may read the setting and mention it, never change it. Confirm in the 16.1 SDK.
 
 ## 7. Analysis
@@ -128,7 +133,7 @@ What this means for the design:
 
 User reports say this package holds AI masks and Remove results and, from LrC 14.4, Denoise, Raw Details and Super Resolution data ([Adobe forum](https://community.adobe.com/questions-675/lrcat-data-file-is-too-large-and-very-slow-to-copy-causing-very-slow-backups-1617715)). That is newer than the 14.3 reference SDK. Some also report that removing Denoise does not shrink it. No official format description was found.
 
-The analysis is built in levels, each depending on what Phase 2 finds:
+The analysis is built in levels, each depending on what Phase 1 finds:
 
 | Level | Shows | Needs |
 |---|---|---|
@@ -149,7 +154,7 @@ The analysis is built in levels, each depending on what Phase 2 finds:
 | `Previews.lrdata` | By folder; standard against 1:1; orphans; superseded copies; size of 1:1 previews for rejected or long-unedited photos |
 | `root-pixels.db` | Its share of the preview total |
 | `Smart Previews.lrdata` | By folder; orphans; share whose originals are online |
-| `Helper.lrdata`, `Sync.lrdata` | Size only unless Phase 2 finds more |
+| `Helper.lrdata`, `Sync.lrdata` | Size only unless Phase 4 finds more |
 
 All of it is unverified. LrC 13.5 reportedly changed how previews are stored ([forum](https://community.adobe.com/t5/lightroom-classic-discussions/preview-files-have-multiplied/m-p/14842172)), so both layouts may occur in one folder.
 
@@ -157,8 +162,9 @@ All of it is unverified. LrC 13.5 reportedly changed how previews are stored ([f
 
 Edit history is summed over the folder tree as LrC shows it, from root folder down to subfolder.
 
-- Each folder shows its **total** (including subfolders) and its **own** photos: history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
+- Each folder shows its **total** (including subfolders) and its **own** photos: recoverable bytes, bytes per photo, history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
 - Drill down by clicking a folder. Drill up with breadcrumbs or an "Up" control, back to all root folders.
+- Folders are ranked by recoverable bytes. Total size mostly follows photo count, so it is not the default order.
 - A treemap or pie of the current folder's children sits above a sortable table. The folder's own photos appear as one entry, so the parts add up to the total.
 - A virtual copy counts in its master's folder. Photos with no resolvable folder go under "Unknown".
 - Folders come from `AgLibraryRootFolder`, `AgLibraryFolder` and `AgLibraryFile`, joined to `Adobe_images`*.
@@ -169,7 +175,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 
 One self-contained HTML file with data, CSS and chart library inlined.
 
-1. **Overview:** pie of the total footprint by group, estimated reclaimable size, findings ranked by size.
+1. **Overview:** pie of the total footprint by group, estimated recoverable size, findings ranked by recoverable size.
 2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.
 3. **Edit history:** bytes and step counts, distribution of steps per photo, the folder rollup (section 10), capture years, and age of steps if recorded.
 4. **Previews:** standard, 1:1 and orphaned previews, and smart previews.
@@ -183,8 +189,8 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 |---|---|---|
 | 1 | Copying an open catalog fails, especially on Windows, where SQLite's locks are mandatory | Try live mode, which should skip the locked byte page **(unverified)**; else analyze the latest backup zip, or run the CLI with LrC closed |
 | 2 | The undocumented schema changes between LrC versions | Degrade to table sizes; record tested versions |
-| 3 | The reference SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK may differ | Get the 16.1 SDK; run Phase 2 on 16.1 |
-| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 9 |
+| 3 | The reference SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK may differ | Get the 16.1 SDK; run Phase 3 on 16.1 |
+| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 10 |
 | 5 | Unsigned binaries are blocked or flagged | See distribution |
 
 ## 13. Distribution
@@ -195,5 +201,5 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 
 ## 14. Open questions
 
-- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 9)?
+- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 10)?
 - How are items in `.lrcat-data` linked to photos, and so to folders?

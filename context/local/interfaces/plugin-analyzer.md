@@ -38,8 +38,8 @@ The plugin treats a missing `status.txt` as `internal`.
 | `status.txt` | plugin | Line 1: format version. Line 2: code. Line 3: message. Written last. |
 | `progress.txt` | plugin | One line: `<percent> <phase>`. Replaced atomically. |
 | `cancel` | analyzer | Created by the plugin to request a stop |
-| `findings.csv` | user; plugin from Phase 7 | One row per finding category |
-| `folders.csv` | user; plugin from Phase 7 | One row per finding and folder |
+| `findings.csv` | user; plugin from Phase 8 | One row per finding category |
+| `folders.csv` | user; plugin from Phase 8 | One row per finding and folder |
 | `tables.csv` | user | Per-table and per-index statistics |
 | `report.html` | user | The report: aggregates by type and folder |
 | `report.json` | tools | The report data, including `format_version` |
@@ -72,9 +72,10 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `folder_path` | Absolute folder path as stored in the catalog*, for `catalog:getFolderByPath` |
 | `photo_count` | Affected photos directly in the folder |
 | `bytes` | Space for those photos, excluding subfolders |
+| `reclaimable_bytes` | Estimate of what can be recovered; empty if unknown |
 | `max_photo_bytes` | Largest single photo's share |
 
-Rows are grouped by finding, largest first. No row describes a single photo. `--redact` does not apply to this file, because the plugin needs real paths, so it is not for sharing.
+Rows are grouped by finding, most recoverable first, then largest. No row describes a single photo. `--redact` does not apply to this file, because the plugin needs real paths, so it is not for sharing.
 
 ### tables.csv
 
@@ -82,4 +83,4 @@ Rows are grouped by finding, largest first. No row describes a single photo. `--
 
 `rows` and `avg_row_bytes` are empty for indexes.
 
-\* Unverified until Phase 2.
+\* Unverified until Phase 4.

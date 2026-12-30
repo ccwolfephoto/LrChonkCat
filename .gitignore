@@ -1,2 +1,4 @@
 context/shared/**
 context/reference-repos/**
+var/**
+.DS_Store
