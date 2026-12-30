@@ -4,7 +4,7 @@ Status: draft for review. Related: [system design](../designs/system-design.md),
 
 ## Purpose
 
-Show a Lightroom Classic (LrC) user where the space used by their catalog goes, which of it can be recovered, and which folders are responsible.
+Show a Lightroom Classic (LrC) user where Lightroom's disk space goes and what they can get back. That covers the catalog file and everything stored beside it: AI data, previews, smart previews, other folders and backups. Findings are ranked by recoverable space, not size.
 
 The folder is the finest level of detail. Per-photo findings and lists are excluded because they are unlikely to scale.
 
@@ -15,23 +15,24 @@ The folder is the finest level of detail. Per-photo findings and lists are exclu
 | G1 | One Library menu item runs the analysis from inside LrC. |
 | G2 | The analyzer also runs from the command line without LrC. |
 | G3 | Graphical report in the default browser, viewable offline. |
-| G4 | Overview pie chart with drill-down: group, bloat type, folder and subfolder. |
-| G5 | Each bloat type shows size, estimated reclaimable size, confidence and advice. |
-| G6 | Edit history has its own page: bytes and steps by folder and capture year, and the distribution of steps per photo as counts. |
-| G7 | Edit history is summarized over the LrC folder tree, with drill-down and drill-up. |
-| G8 | Previews and smart previews have their own page and are never counted as catalog bloat. |
-| G9 | Advanced view with per-table and per-index SQLite statistics and the SQL behind them. |
-| G10 | Choice of snapshot analysis (default) or live read-only analysis. |
+| G4 | The report shows the total footprint, with findings ranked by recoverable space. Data that is a normal cost of each photo is not presented as recoverable. |
+| G5 | Overview pie chart with drill-down: group, bloat type, folder and subfolder. |
+| G6 | Each bloat type shows size, estimated recoverable size, confidence and advice. |
+| G7 | Edit history has its own page: bytes and steps by folder and capture year, and the distribution of steps per photo as counts. |
+| G8 | Edit history is summarized over the LrC folder tree, with drill-down and drill-up, showing recoverable size and size per photo. |
+| G9 | Previews and smart previews have their own page and are never counted as catalog bloat. |
+| G10 | Advanced view with per-table and per-index SQLite statistics and the SQL behind them. |
+| G11 | Choice of snapshot analysis (default) or live read-only analysis. |
 
 ## Scale
 
-Reference case, from the test catalog: about 320,000 images, a 4.7 GB `.lrcat` and 9.7 GB of `.lrcat-data`. Previews can reach 40 GB; the test catalog's were reset for testing and are 1.3 GB. The analyzer reads data for every photo but reports only totals. Time and memory targets are set after Phase 2 measurements.
+Reference case, from the test catalog: about 320,000 images, a 4.7 GB `.lrcat` and 9.7 GB of `.lrcat-data`. Previews can reach 40 GB; the test catalog's were reset for testing and are 1.3 GB. The analyzer reads data for every photo but reports only totals. Time and memory targets are set after Phase 4 measurements.
 
 ## Platforms
 
-- macOS (Apple silicon and Intel) first. Windows x64 is added in Phase 9; the design must not rule it out.
+- macOS (Apple silicon and Intel) first. Windows x64 is added in Phase 10; the design must not rule it out.
 - LrC from Adobe Creative Cloud. The Mac App Store build is sandboxed and is not supported.
-- The primary target is LrC 16.1. The minimum version is set after Phase 2; bulk history cleanup needs 16.0.
+- The primary target is LrC 16.1. The minimum version is set after Phase 4; bulk history cleanup needs 16.0.
 - The SDK in the repo is 14.3; the 16.1 SDK is still to be added.
 
 ## Safety
@@ -49,8 +50,8 @@ Reference case, from the test catalog: about 320,000 images, a 4.7 GB `.lrcat` a
 
 ## Later
 
-- L1. The photos of folders worth attention can be put into LrC collections (Phase 7).
-- L2. Choose any folder in the plugin dialog, with or without subfolders, and create a collection from its photos (Phase 8).
+- L1. The photos of folders worth attention can be put into LrC collections (Phase 8).
+- L2. Choose any folder in the plugin dialog, with or without subfolders, and create a collection from its photos (Phase 9).
 
 ## Non-goals
 

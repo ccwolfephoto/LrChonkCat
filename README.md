@@ -1,6 +1,6 @@
 # LrChonkCat
 
-A size analyzer for Adobe Lightroom Classic catalogs. It aims to show where the space goes, how much of it you can recover, and which folders are responsible.
+A disk space analyzer for Adobe Lightroom Classic. It aims to show where Lightroom's disk space goes, how much of it you can get back, and which folders are responsible.
 
 > **Status: early development.** The plugin only shows a launch-check dialog; it does not analyze anything yet. Everything below describes what is planned.
 
@@ -10,7 +10,7 @@ To try the launch check, open **File > Plug-in Manager** in Lightroom Classic, c
 
 - **One menu item** in Lightroom Classic that runs the analysis.
 - **A graphical report** in your browser, viewable offline, with pie charts and drill-down.
-- **A breakdown of bloat:** develop history, XMP copies, snapshots, free space, AI data, previews, smart previews and old backups, each with advice.
+- **The whole footprint:** AI data, the catalog file, previews, smart previews and backups, ranked by what you can recover.
 - **Folder summaries** over your Lightroom folder tree. Folders are the finest level of detail.
 - **An advanced view** with per-table and per-index SQLite statistics and the SQL behind them.
 - **Later:** collections and a folder picker, to act on what the report finds.
@@ -46,15 +46,16 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 | Phase | Work |
 |---|---|
 | 0 | Plugin launch check |
-| 1 | Release pipeline |
-| 2 | Spike: test assumptions about the catalog |
-| 3 | Analyzer core |
-| 4 | Report |
-| 5 | Attribution by folder |
-| 6 | Plugin runs the analyzer |
-| 7 | Collections |
-| 8 | Folder picker |
-| 9 | Windows support |
+| 1 | Spike: AI data |
+| 2 | Release pipeline |
+| 3 | Footprint report, run from the plugin |
+| 4 | Spike: previews and other assumptions |
+| 5 | AI data breakdown |
+| 6 | Previews breakdown |
+| 7 | Catalog and history by folder |
+| 8 | Collections |
+| 9 | Folder picker |
+| 10 | Windows support |
 
 ## Documentation
 

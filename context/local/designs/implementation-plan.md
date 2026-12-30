@@ -14,7 +14,24 @@ Proves only that LrC can load and launch our plugin. No analyzer, no external pr
 
 Exit: the dialog appears on macOS with the right path.
 
-## Phase 1: release pipeline
+## Phase 1: AI data spike
+
+Finds out how deep the report on `.lrcat-data` can go. It is the largest item in the test catalog (9.7 GB) and a RocksDB database ([notes](../background/first-look-test-catalog.md)). The levels are those in the [system design](system-design.md), section 8.
+
+Work on a copy until a read-only open is shown to write nothing.
+
+- [ ] Open a copy read-only with `rust-rocksdb`; list any file it creates or changes.
+- [ ] Record column families, key format, value sizes and the role of the `.blob` files.
+- [ ] Find how entries link to photos, such as through the digest columns in the catalog.
+- [ ] On a scratch catalog, compare before and after adding and removing a mask, Denoise and Remove, including whether the space is ever freed.
+- [ ] Try reading the original while LrC has it open.
+- [ ] Measure what the RocksDB library adds to build time and binary size.
+
+Needs from the user: a scratch catalog, and the AI edits made in LrC.
+
+Exit: go or no-go for each of the four levels, and for reading while LrC is open; notes in `context/local/background/`; design documents updated.
+
+## Phase 2: release pipeline
 
 Releasing is continuous: any build of `main` may be released, at any time the user chooses.
 
@@ -23,61 +40,60 @@ Releasing is continuous: any build of `main` may be released, at any time the us
 
 Exit: CI produces a zip that installs through the Plug-in Manager.
 
-## Phase 2: spike
+## Phase 3: footprint report
 
-Throwaway experiments to test the assumptions the design rests on.
-
-Test catalog: `var/test-cat/test-cat.lrcat` (ignored by Git).
-
-- [ ] Snapshot and live reads of a catalog that LrC has open.
-- [ ] LrC's journal mode, locking behavior, checkpoint frequency and typical `-wal` size.
-- [ ] Explore the schema: history, XMP, settings, snapshots, folder tables, `previews.db`, `.lrcat-data`.
-- [ ] Map `.lrcat-data`: layout, file types, links to develop settings and history. Compare before and after adding and removing a mask, Denoise and Remove, on a scratch catalog.
-- [ ] Map `Previews.lrdata` and `Smart Previews.lrdata`, including both preview layouts.
-- [ ] Add the 16.1 SDK to `context/reference-repos/` and re-check the SDK calls in the design.
-- [ ] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps.
-- [ ] Time `dbstat`, the attribution queries, the snapshot, and a live scan.
-- [ ] From the Phase 0 plugin, run a trivial program with `LrTasks.execute`, using paths with spaces and non-ASCII characters.
-- [ ] Check APFS cloning for a catalog on an external drive.
-
-Exit: go or no-go on each read mode; time and memory targets; schema and timing notes in `context/local/background/`; design documents updated.
-
-## Phase 3: analyzer core
+A thin version from end to end: the plugin starts the analyzer, which measures the whole footprint and opens a report.
 
 - [ ] Rust workspace (`analyzer/core`, `analyzer/cli`) and a short Rust primer for the user.
-- [ ] Both read modes, with the safety rules (S1, S3).
 - [ ] Toolchain with both macOS targets (`rustup`; the Homebrew Rust on the development Mac has only Apple silicon).
+- [ ] Run a trivial program from the plugin with `LrTasks.execute`, using paths with spaces and non-ASCII characters.
+- [ ] Snapshot and live modes, with the safety rules (S1, S3). Check APFS cloning, including a catalog on an external drive.
+- [ ] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
+- [ ] Report: overview pie by group and type, and the advanced table view with its SQL.
+- [ ] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
 - [ ] CI builds of the macOS binary (universal), with Developer ID signing and notarization.
-- [ ] File and folder sizes, `dbstat` statistics, `report.json`, `tables.csv`, status, progress, cancel.
 
-Exit: table sizes match `dbstat` queries run with `sqlite3` on a test database; read-only checks pass; the packaged binary runs on a fresh Mac.
+Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; the packaged binary runs on a fresh Mac.
 
-## Phase 4: report
+## Phase 4: spike on previews and remaining assumptions
 
-- [ ] Overview pie, drill-down, findings list and advice.
-- [ ] Advanced view with SQL.
-- [ ] Redacted mode.
+Test catalog: `var/test-cat/test-cat.lrcat` (ignored by Git). WAL mode and a live read while LrC is open are already confirmed ([notes](../background/first-look-test-catalog.md)).
 
-Exit: opens offline in Safari, Chrome and Edge; category totals reconcile with file sizes.
+- [ ] LrC's locking behavior, checkpoint frequency and typical `-wal` size.
+- [ ] Map `Previews.lrdata`, `previews.db` and `Smart Previews.lrdata`, including both preview layouts.
+- [ ] Explore the rest of the schema: history, settings, snapshots, before-settings, folder tables; and what fills `Helper.lrdata`.
+- [ ] Add the 16.1 SDK to `context/reference-repos/` and re-check the SDK calls in the design.
+- [ ] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps.
+- [ ] Time the attribution queries, the snapshot and a live scan.
 
-## Phase 5: attribution
+Exit: time and memory targets; schema and timing notes in `context/local/background/`; design documents updated.
 
-- [ ] Folder-level findings, `findings.csv`, `folders.csv`.
-- [ ] Edit history and previews pages.
+## Phase 5: AI data breakdown
+
+As deep as Phase 1 showed to be possible.
+
+- [ ] Sizes by kind of AI data, then by folder.
+- [ ] AI data page in the report, with drill-down.
+
+Exit: parts add up to the size of `.lrcat-data`, with any remainder shown; reading writes nothing to it.
+
+## Phase 6: previews breakdown
+
+- [ ] Standard, 1:1 and orphaned previews, and smart previews, by folder.
+- [ ] Previews page in the report.
+
+Exit: parts add up to the folder sizes, with any remainder shown; spot checks against LrC agree.
+
+## Phase 7: catalog and history by folder
+
+- [ ] Folder-level findings with advice, `findings.csv`, `folders.csv`.
+- [ ] Edit history page, with recoverable space and size per photo.
 - [ ] Folder rollup with drill-down and drill-up.
+- [ ] Redacted mode.
 
 Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; spot checks against LrC agree; completes on a 20,000-image test catalog within target.
 
-## Phase 6: plugin runs the analyzer
-
-One direction only: the plugin starts the analyzer and opens the report. It reads just `status.txt` and `progress.txt`.
-
-- [ ] Mode choice, launch, progress and cancel.
-- [ ] Open `report.html` in the default browser; show errors from `status.txt`.
-
-Exit: end to end on macOS with a 20,000-image test catalog.
-
-## Phase 7: collections
+## Phase 8: collections
 
 - [ ] Results dialog listing finding categories.
 - [ ] CSV parser; chunked collection creation from the largest N folders per finding.
@@ -85,7 +101,7 @@ Exit: end to end on macOS with a 20,000-image test catalog.
 
 Exit: a collection holds the photos of the chosen folders.
 
-## Phase 8: folder picker
+## Phase 9: folder picker
 
 Lets the user choose which folders to collect, such as one shoot, instead of only the largest N.
 
@@ -94,13 +110,13 @@ Lets the user choose which folders to collect, such as one shoot, instead of onl
 
 Exit: the collection holds exactly the chosen folders' photos; the picker stays responsive on a 20,000-image test catalog.
 
-## Phase 9: Windows support
+## Phase 10: Windows support
 
 Until this phase, only macOS is supported. Code in earlier phases avoids macOS-only assumptions, such as path separators and shell quoting, where that costs little.
 
 Needs from the user: the Windows machine, with LrC installed on it. It has no Adobe sign-in today; an existing subscription should cover a second computer.
 
-Possible there without LrC, and at any earlier time: build the program, confirm `dbstat`, read a catalog copy, and simulate an open catalog with a script holding the locks that Phase 2 observes on macOS.
+Possible there without LrC, and at any earlier time: build the program, confirm `dbstat`, read a catalog copy, and simulate an open catalog with a script holding the locks that Phase 4 observes on macOS.
 
 - [ ] Plugin launch check and running the analyzer from LrC, with spaces and non-ASCII paths.
 - [ ] Snapshot and live reads of an open catalog, given that SQLite's locks are mandatory on Windows.
