@@ -4,6 +4,8 @@ Status: draft for review. Related: [requirements](../specifications/requirements
 
 Statements marked **(unverified)** or `*` are assumptions to be tested in Phase 2.
 
+macOS comes first. Windows support is Phase 9, and the Windows notes below apply then.
+
 ## 1. Architecture
 
 ```
@@ -24,7 +26,7 @@ Lightroom Classic
 | Core library | `analyzer/core/` | Catalog access, sizes, attribution, findings, report |
 | CLI | `analyzer/cli/` | Argument handling around the core, so a Tauri shell could reuse the core later |
 
-Crates: `rusqlite` with the `bundled` feature (confirm `dbstat` is enabled), `serde`, `serde_json`, `clap`, `walkdir`, `anyhow`.
+Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbstat` enabled, so no custom build is needed (tested on Apple silicon with rusqlite 0.44.0 and SQLite 3.55.0; Windows not yet tested), `serde`, `serde_json`, `clap`, `walkdir`, `anyhow`.
 
 ## 2. Decisions
 
@@ -182,7 +184,7 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 | 1 | Copying an open catalog fails, especially on Windows, where SQLite's locks are mandatory | Try live mode, which should skip the locked byte page **(unverified)**; else analyze the latest backup zip, or run the CLI with LrC closed |
 | 2 | The undocumented schema changes between LrC versions | Degrade to table sizes; record tested versions |
 | 3 | The reference SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK may differ | Get the 16.1 SDK; run Phase 2 on 16.1 |
-| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on both platforms |
+| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 9 |
 | 5 | Unsigned binaries are blocked or flagged | See distribution |
 
 ## 13. Distribution
@@ -193,5 +195,5 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 
 ## 14. Open questions
 
-- Is there a Windows machine with LrC for testing?
+- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 9)?
 - How are items in `.lrcat-data` linked to photos, and so to folders?

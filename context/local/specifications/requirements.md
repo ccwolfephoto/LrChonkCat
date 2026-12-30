@@ -29,7 +29,7 @@ Reference case: 180,000 images, a 16 GB `.lrcat` and 40 GB of previews. The anal
 
 ## Platforms
 
-- macOS (Apple silicon and Intel) and Windows x64.
+- macOS (Apple silicon and Intel) first. Windows x64 is added in Phase 9; the design must not rule it out.
 - LrC from Adobe Creative Cloud. The Mac App Store build is sandboxed and is not supported.
 - The primary target is LrC 16.1. The minimum version is set after Phase 2; bulk history cleanup needs 16.0.
 - The SDK in the repo is 14.3; the 16.1 SDK is still to be added.
