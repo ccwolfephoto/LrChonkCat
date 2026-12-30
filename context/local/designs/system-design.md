@@ -1,0 +1,199 @@
+# LrChonkCat system design
+
+Status: draft for review. Related: [requirements](../specifications/requirements.md), [interface](../interfaces/plugin-analyzer.md), [implementation plan](implementation-plan.md).
+
+Statements marked **(unverified)** or `*` are assumptions to be tested in Phase 2.
+
+macOS comes first. Windows support is Phase 9, and the Windows notes below apply then.
+
+## 1. Architecture
+
+```
+Lightroom Classic
+  └─ LrChonkCat.lrplugin (Lua)
+       │ catalog:getPath(), LrTasks.execute
+       ▼
+     chonkcat (Rust) ──reads──▶ .lrcat (copy or live) and sidecar folders
+       │ writes a run folder: report.html, CSV, JSON, status
+       ▼
+  ├─ browser opens report.html
+  └─ later: plugin reads the CSV files and creates collections
+```
+
+| Part | Location | Role |
+|---|---|---|
+| Plugin | `plugin/LrChonkCat.lrplugin/` | Menu, launch, progress, dialog, collections. Binaries in `bin/macos/` and `bin/windows/`. |
+| Core library | `analyzer/core/` | Catalog access, sizes, attribution, findings, report |
+| CLI | `analyzer/cli/` | Argument handling around the core, so a Tauri shell could reuse the core later |
+
+Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbstat` enabled, so no custom build is needed (tested on Apple silicon with rusqlite 0.44.0 and SQLite 3.55.0; Windows not yet tested), `serde`, `serde_json`, `clap`, `walkdir`, `anyhow`.
+
+## 2. Decisions
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Database access | External program | Lua in LrC: the SDK gives no database access |
+| Language | Rust | Go: easier to learn, but `dbstat` support needs checking and a later Tauri window fits less well. Python: needs an interpreter, especially on Windows. |
+| UI | Static HTML report | Tauri: more build and packaging work, plus a channel back to the plugin. LrView: poor graphics. |
+| Charts | Vendored ECharts (proposed), inlined | CDN: breaks offline use and P1 |
+| Plugin data format | CSV | JSON: the SDK has no documented parser. Generated Lua: means evaluating output. |
+
+## 3. Flow
+
+1. The user picks Library > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
+2. A dialog offers snapshot or live mode, remembered in `LrPrefs`.
+3. The plugin runs the analyzer with `LrTasks.execute` in an async task and shows progress from `progress.txt`.
+4. The plugin opens `report.html`.
+
+Added later (Phase 7):
+
+5. The plugin lists the finding categories with checkboxes. For each chosen finding the user sets how many of its largest folders to collect (default 10).
+6. The plugin looks up each folder with `catalog:getFolderByPath`, takes its own photos with `folder:getPhotos(false)`, creates the `ChonkCat` collection set and one collection per finding (`canReturnPrior=true`), and adds photos in chunks. Each chunk has its own `withWriteAccessDo`, with a cancellable `LrProgressScope` and `LrTasks.yield`.
+
+A collection holds **all** photos in the chosen folders, including ones that contribute little. Folders not found are skipped and counted.
+
+Open choice: a rerun adds to an existing collection. Whether to empty it first is to be decided in Phase 7.
+
+## 4. Reading the catalog
+
+| | Snapshot (default) | Live (opt-in) |
+|---|---|---|
+| Reads | A temporary copy of `.lrcat` and `-wal` | The original `.lrcat` |
+| WAL contents | Included | Ignored: results are as of the last checkpoint |
+| Extra disk space | Up to catalog plus WAL | None |
+| Consistency | Compare size and mtime around the copy, retry; optional `quick_check` | Compare size and mtime around the scan, retry, then flag |
+
+**Snapshot.** Check free space first. The copy is the only database opened read-write. On macOS an APFS clone on the same volume should make this nearly free **(unverified)**, including for catalogs on external drives, where the temporary folder must be on that volume but outside the catalog folder. Windows does a full copy.
+
+**Live.** Open with URI `immutable=1`, `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only`. SQLite then takes no locks, ignores the WAL and creates nothing. A plain `mode=ro` connection is not used: it can write to `-shm`, and an exclusive lock held by LrC would block it **(unverified)**.
+
+Live mode has two limits, both shown to the user:
+
+- **Staleness.** The report header gives the mode, the main file's modification time and the pending `-wal` size. Recent imports and edits may be missing. The plugin skips folders it cannot find and reports the count.
+- **Checkpoint during the scan.** Pages can be mixed, giving wrong numbers or a "database is malformed" error. The message says this concerns the read, not proven damage to the catalog, and suggests retrying or using snapshot mode. A longer scan makes this more likely.
+
+## 5. Bloat types
+
+| Group | Type | Measured from | Remedy |
+|---|---|---|---|
+| Catalog | Develop history | `Adobe_libraryImageDevelopHistoryStep`* | Clear History Steps (section 6), then Optimize Catalog |
+| Catalog | XMP metadata copies | `Adobe_AdditionalMetadata`* | Mostly inherent; report only |
+| Catalog | Develop settings, snapshots, virtual copies | settings and snapshot tables* | Delete unused snapshots and copies |
+| Catalog | Free pages and slack inside pages | freelist, `dbstat` unused | Optimize Catalog |
+| Catalog | Plug-in, publish, keyword, face data | related tables* | Remove unused plug-ins, services, keywords |
+| Catalog | Rejected photos | flag in `Adobe_images`* | Remove from catalog |
+| Catalog | Indexes and core photo records | `dbstat` | Inherent; shown so totals add up |
+| WAL | Uncheckpointed `-wal` | file size | Quit LrC normally |
+| AI data | Masks, Denoise, Remove and other results in `.lrcat-data` | section 8 | Delete unneeded masks and AI edits; whether that frees space is to be tested |
+| Previews | Standard and 1:1 previews | `Previews.lrdata`, `previews.db`* | Discard 1:1, lower size or quality |
+| Previews | Orphaned previews | `previews.db`* against the catalog | Rebuild previews |
+| Smart previews | All, and orphaned | `Smart Previews.lrdata`* | Discard where originals are online |
+| Other | Helper, Sync and other `.lrdata` | folder size | Report only |
+| Backups | Old backups | backups folder | Delete old ones |
+
+Rules:
+
+- Inherent data is not called bloat. "Reclaimable" is always labeled an estimate.
+- Rows can overlap (a rejected photo also has history). Size totals count each byte once, by table. Cross-cutting findings such as rejected photos are listed but not added to totals.
+- Catalog space returns to disk only after Optimize Catalog.
+- Reconciliation: `dbstat` page sizes plus free pages should match the file size. Show any remainder as "Unclassified".
+
+## 6. History cleanup in LrC 16
+
+LrC 16.0 added history cleanup, according to Adobe's [Develop module help](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-options.html) (read through search excerpts only):
+
+- **Manual:** select any number of photos, a folder or a collection, then Clear History Steps. One choice keeps the latest Develop step and milestones such as Import and Export; the other keeps only the most recent step.
+- **Automatic:** Catalog Settings > Metadata > History Step Cleanup, on a schedule. The default is Never.
+- Current appearance is unchanged. Disk space returns only after Optimize Catalog.
+
+What this means for the design:
+
+- The history collection is directly actionable: select all, then Clear History Steps.
+- Estimate reclaimable bytes separately for both manual choices, if milestone steps can be identified*.
+- Advice says that clearing cannot be undone from the History panel and to back up the catalog first*.
+- On LrC older than 16.0, the report says that bulk cleanup needs an upgrade.
+- Pixel data from AI edits reportedly goes only when the history step or snapshot holding it is deleted ([article](https://www.lightroomqueen.com/whats-new-in-lightroom-2026-11/)); others report `.lrcat-data` not shrinking. Test in Phase 2.
+- SDK 16.x reportedly adds `catalog:getRecordDevelopHistory` and `catalog:recordDevelopHistory` ([third-party notes](https://github.com/jimjohnbeebe-jpg/LrC_Autonomous_Gateway/issues/362)). The plugin may read the setting and mention it, never change it. Confirm in the 16.1 SDK.
+
+## 7. Analysis
+
+- **Disk:** logical file sizes of `.lrcat`, `-wal`, `.lrcat-data`, each `.lrdata` folder and the backups folder (default location, or user-selected).
+- **Tables:** `dbstat` in aggregate mode per table and index; page size, page count, freelist count, journal mode.
+- **Folders:** stored bytes from history and XMP tables, joined image to folder and summed in SQL*. No per-photo results are written.
+- **Previews by folder:** join `previews.db` to catalog images and sum by folder*. `previews.db` is read under the same read-only rules as the catalog.
+- **Unknown schema:** still report file and table sizes, skip attribution and say so.
+- **Scale:** aggregate in SQL, stream rows to the CSV writer, and never load blobs or whole results into memory. `quick_check` reads the whole database, so it runs only with `--verify`.
+
+## 8. AI data in `.lrcat-data`
+
+User reports say this package holds AI masks and Remove results and, from LrC 14.4, Denoise, Raw Details and Super Resolution data ([Adobe forum](https://community.adobe.com/questions-675/lrcat-data-file-is-too-large-and-very-slow-to-copy-causing-very-slow-backups-1617715)). That is newer than the 14.3 reference SDK. Some also report that removing Denoise does not shrink it. No official format description was found.
+
+The analysis is built in levels, each depending on what Phase 2 finds:
+
+| Level | Shows | Needs |
+|---|---|---|
+| 1 | Total size, file count, growth by file date | Nothing: folder walk |
+| 2 | Split by kind of data | Kinds distinguishable from layout or file headers* |
+| 3 | By folder | A link from catalog develop settings or history to stored items* |
+| 4 | Unreferenced data | Level 3, and every kind of reference understood |
+
+- Level 4 is reported as low confidence, and never leads to deleting files. Users have reported lost or broken masks after tampering with this package.
+- Items shared by several photos or history steps count once in totals.
+- The package is read under the same read-only rules as the catalog.
+- The same data is included in catalog backups, so the backups page says so.
+
+## 9. More from the `.lrdata` folders
+
+| Source | Possible analysis |
+|---|---|
+| `Previews.lrdata` | By folder; standard against 1:1; orphans; superseded copies; size of 1:1 previews for rejected or long-unedited photos |
+| `root-pixels.db` | Its share of the preview total |
+| `Smart Previews.lrdata` | By folder; orphans; share whose originals are online |
+| `Helper.lrdata`, `Sync.lrdata` | Size only unless Phase 2 finds more |
+
+All of it is unverified. LrC 13.5 reportedly changed how previews are stored ([forum](https://community.adobe.com/t5/lightroom-classic-discussions/preview-files-have-multiplied/m-p/14842172)), so both layouts may occur in one folder.
+
+## 10. Folder rollup
+
+Edit history is summed over the folder tree as LrC shows it, from root folder down to subfolder.
+
+- Each folder shows its **total** (including subfolders) and its **own** photos: history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
+- Drill down by clicking a folder. Drill up with breadcrumbs or an "Up" control, back to all root folders.
+- A treemap or pie of the current folder's children sits above a sortable table. The folder's own photos appear as one entry, so the parts add up to the total.
+- A virtual copy counts in its master's folder. Photos with no resolvable folder go under "Unknown".
+- Folders come from `AgLibraryRootFolder`, `AgLibraryFolder` and `AgLibraryFile`, joined to `Adobe_images`*.
+- The whole folder tree with its totals goes into the HTML. Folders are the lowest level: the largest-photo figure shows whether one photo dominates, without listing photos.
+- The same tree is built generically, so previews and AI data can use it where sizes can be attributed to folders.
+
+## 11. Report
+
+One self-contained HTML file with data, CSS and chart library inlined.
+
+1. **Overview:** pie of the total footprint by group, estimated reclaimable size, findings ranked by size.
+2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.
+3. **Edit history:** bytes and step counts, distribution of steps per photo, the folder rollup (section 10), capture years, and age of steps if recorded.
+4. **Previews:** standard, 1:1 and orphaned previews, and smart previews.
+5. **Advanced:** sortable table of every table and index (category, rows, pages, total, payload, unused bytes, average row size, percent of file) with the SQL used, plus page size, freelist count and journal mode.
+
+All drill-down data is aggregated by folder, so the file grows with the number of folders, not photos.
+
+## 12. Risks
+
+| # | Risk | Response |
+|---|---|---|
+| 1 | Copying an open catalog fails, especially on Windows, where SQLite's locks are mandatory | Try live mode, which should skip the locked byte page **(unverified)**; else analyze the latest backup zip, or run the CLI with LrC closed |
+| 2 | The undocumented schema changes between LrC versions | Degrade to table sizes; record tested versions |
+| 3 | The reference SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK may differ | Get the 16.1 SDK; run Phase 2 on 16.1 |
+| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 9 |
+| 5 | Unsigned binaries are blocked or flagged | See distribution |
+
+## 13. Distribution
+
+- macOS: universal binary (`lipo`), Developer ID signing and notarization, which needs a paid Apple Developer account. Without it Gatekeeper blocks downloaded copies. The account exists; a Developer ID Application certificate still has to be created, for Phase 3, when the first binary is built. Not a blocker.
+- Windows: x64 build. Signing is optional at first; SmartScreen or antivirus warnings are possible.
+- GitHub Actions builds both and packages one plugin zip with third-party license notices.
+
+## 14. Open questions
+
+- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 9)?
+- How are items in `.lrcat-data` linked to photos, and so to folders?
