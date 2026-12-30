@@ -8,9 +8,9 @@ Each phase ends with its exit criteria met before the next starts. Each phase le
 
 Proves only that LrC can load and launch our plugin. No analyzer, no external program, no data passed back, no catalog changes.
 
-- [ ] `plugin/LrChonkCat.lrplugin/` with `Info.lua` and one Library menu item.
-- [ ] The menu item shows a dialog with the plugin version and the catalog path (`catalog:getPath()`).
-- [ ] Load it through the Plug-in Manager in LrC 16.1.
+- [x] `plugin/LrChonkCat.lrplugin/` with `Info.lua` and one Library menu item.
+- [x] The menu item shows a dialog with the plugin version and the catalog path (`catalog:getPath()`).
+- [x] Load it through the Plug-in Manager in LrC 16.1.
 
 Exit: the dialog appears on macOS with the right path.
 
@@ -18,7 +18,7 @@ Exit: the dialog appears on macOS with the right path.
 
 Releasing is continuous: any build of `main` may be released, at any time the user chooses.
 
-- [ ] CI that builds the plugin zip with a version number and runs the tests.
+- [ ] CI that builds the plugin zip with a version number and runs the tests, including `scripts/check-lua.sh`.
 - [ ] License notices and install guide in the zip, updated as features land.
 
 Exit: CI produces a zip that installs through the Plug-in Manager.
@@ -27,7 +27,7 @@ Exit: CI produces a zip that installs through the Plug-in Manager.
 
 Throwaway experiments to test the assumptions the design rests on.
 
-Needs from the user: a copy or backup of the 180K-image catalog.
+Test catalog: `var/test-cat/test-cat.lrcat` (ignored by Git).
 
 - [ ] Snapshot and live reads of a catalog that LrC has open.
 - [ ] LrC's journal mode, locking behavior, checkpoint frequency and typical `-wal` size.

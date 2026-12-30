@@ -25,7 +25,7 @@ The folder is the finest level of detail. Per-photo findings and lists are exclu
 
 ## Scale
 
-Reference case: 180,000 images, a 16 GB `.lrcat` and 40 GB of previews. The analyzer reads data for every photo but reports only totals. Time and memory targets are set after Phase 2 measurements.
+Reference case, from the test catalog: about 320,000 images, a 4.7 GB `.lrcat` and 9.7 GB of `.lrcat-data`. Previews can reach 40 GB; the test catalog's were reset for testing and are 1.3 GB. The analyzer reads data for every photo but reports only totals. Time and memory targets are set after Phase 2 measurements.
 
 ## Platforms
 

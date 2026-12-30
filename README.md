@@ -2,7 +2,9 @@
 
 A size analyzer for Adobe Lightroom Classic catalogs. It aims to show where the space goes, how much of it you can recover, and which folders are responsible.
 
-> **Status: design stage.** There is nothing to install or run yet. Everything below describes what is planned.
+> **Status: early development.** The plugin only shows a launch-check dialog; it does not analyze anything yet. Everything below describes what is planned.
+
+To try the launch check, open **File > Plug-in Manager** in Lightroom Classic, click **Add**, choose `plugin/LrChonkCat.lrplugin`, then run **Library > Plug-in Extras > Analyze Catalog Size**.
 
 ## Planned features
 
@@ -62,6 +64,13 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 - [Implementation plan](context/local/designs/implementation-plan.md)
 
 ## Development
+
+To lint and test the plugin's Lua outside Lightroom:
+
+```sh
+brew install luajit luacheck
+./scripts/check-lua.sh
+```
 
 The analyzer will need a Rust toolchain. The Lightroom Classic SDK is not included in this repository; download it from the [Adobe Developer Console](https://developer.adobe.com/console/servicesandapis) and unzip it under `context/reference-repos/`, which Git ignores.
 

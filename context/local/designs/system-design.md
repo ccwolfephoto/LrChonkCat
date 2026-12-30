@@ -40,7 +40,7 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 
 ## 3. Flow
 
-1. The user picks Library > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
+1. The user picks Library > Plug-in Extras > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
 2. A dialog offers snapshot or live mode, remembered in `LrPrefs`.
 3. The plugin runs the analyzer with `LrTasks.execute` in an async task and shows progress from `progress.txt`.
 4. The plugin opens `report.html`.
