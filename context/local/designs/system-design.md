@@ -107,7 +107,9 @@ Select photos in Grid, right-click > Clear History Steps. LrC 16 also offers a s
 
 What this means for the design:
 
-- Estimate reclaimable bytes for both choices and show both. Publish and Print steps count as kept by the Develop choice*.
+- Estimate reclaimable bytes for both choices and show both. The bytes are those of the stored step text, which is less than the history table takes.
+- No column marks the type of a step, so it is taken from the name. The Develop choice keeps steps whose names end with a date and time in parentheses, in any language. Measured for import, export, virtual copy and external edit steps; assumed for publish, print and tethered capture*.
+- If no step has such a name, the Develop choice is not estimated.
 - Advice says that "last" means newest, not current, and that clearing cannot be undone, so back up first.
 - The space returns to the catalog file only after Optimize Catalog, whatever the confirmation says about exit.
 - On LrC older than 16.0, the report says that bulk cleanup needs an upgrade.

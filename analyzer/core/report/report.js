@@ -206,9 +206,10 @@
     return name;
   };
 
-  // A page with a table by kind, then a treemap and table of folders.
-  // `kinds` is [identifier, title] for each kind; `short` heads the columns.
-  function showBreakdown(page, breakdown, kinds, short) {
+  // A page with a summary table, then a treemap and table of folders. `view`
+  // gives the summary, the folder columns, the treemap's measure, the column
+  // sorted by and the figures of a folder's own photos.
+  function showBreakdown(page, breakdown, view) {
     if (!breakdown) return;
     document.querySelector(`[data-page="${page}"]`).hidden = false;
     const box = $(page).querySelector(".breakdown");
@@ -223,18 +224,8 @@
     chart.setAttribute("role", "img");
     chart.setAttribute("aria-label", "Size of each folder; the table below has the same numbers");
     const table = element("table", "", "folders");
-    box.append(scrolled(totals), element("h2", "By folder"), crumbs, chart, scrolled(table));
-
-    totals.append(row(["Kind", "Size", "Recoverable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
-    breakdown.kinds.forEach((k, i) => {
-      if (!k.entries) return;
-      const [id, title] = kinds[i];
-      const label = title.replace(/^(AI|Previews): /, "");
-      totals.append(row([
-        named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.recoverable),
-        k.entries.toLocaleString(), k.photos.toLocaleString(), k.folders.toLocaleString(),
-      ], [1, 2, 3, 4, 5]));
-    });
+    box.append(scrolled(totals), element("h2", view.heading), crumbs, chart, scrolled(table));
+    view.summary(totals);
 
     const folders = breakdown.folders;
     const children = new Map();
@@ -242,19 +233,11 @@
       if (!children.has(f.parent)) children.set(f.parent, []);
       children.get(f.parent).push(i);
     });
-    // Kinds found in folders get a column.
     const roots = children.get(null) || [];
-    const shown = breakdown.kinds.map((k, i) => i).filter((i) => roots.some((f) => folders[f].bytes[i]));
-    const inFolders = (e) => sum(e.bytes);
-    const columns = [
-      ["Folder", (e) => e.name],
-      ["Size", inFolders, size],
-      ["Recoverable", (e) => e.recoverable, size],
-      ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
-      ["Photos", (e) => e.photos, (v) => v.toLocaleString()],
-    ];
+    const columns = view.columns(roots.map((i) => folders[i]), () => (at === null ? null : folders[at]), () => entries());
+    const measure = view.measure;
     const numeric = columns.map((_, i) => i).slice(1);
-    let at = null, sortBy = 2, ascending = false;
+    let at = null, sortBy = view.sortBy, ascending = false;
     const map = echarts.init(chart, null, { renderer: "svg" });
 
     const entries = () => {
@@ -262,7 +245,10 @@
       const own = at === null ? null : folders[at];
       // The folder's own photos are one entry, so the parts add up to the total.
       if (own && sum(own.own) > 0 && list.length) {
-        list.push({ name: "Photos in this folder", bytes: own.own, recoverable: own.own_recoverable, photos: own.own_photos });
+        list.push({
+          name: "Photos in this folder", bytes: own.own, recoverable: own.own_recoverable, photos: own.own_photos,
+          steps: own.own_steps, largest: own.own_largest,
+        });
       }
       return list;
     };
@@ -273,7 +259,7 @@
       // A folder without subfolders is shown as a single tile.
       const tiles = list.length || at === null ? list : [folders[at]];
       const surface = getComputedStyle(document.body).backgroundColor;
-      const whole = sum(tiles.map(inFolders));
+      const whole = sum(tiles.map(measure));
       map.resize();
       map.setOption({
         animation: false,
@@ -294,7 +280,7 @@
           itemStyle: { color: color(1), borderColor: surface, borderWidth: 1, gapWidth: 2 },
           label: { show: true, color: "#ffffff", overflow: "truncate" },
           data: tiles.map((e) => ({
-            name: e.name, value: inFolders(e), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
+            name: e.name, value: measure(e), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
           })),
         }],
       }, true);
@@ -319,7 +305,7 @@
       const value = columns[sortBy][1];
       const list = entries().sort((a, b) => {
         const x = value(a), y = value(b);
-        return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y || inFolders(a) - inFolders(b));
+        return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y || measure(a) - measure(b));
       });
       table.textContent = "";
       const head = row(columns.map((c) => c[0]), numeric, true);
@@ -347,9 +333,87 @@
     maps.push(drawMap);
     draw();
   }
-  showBreakdown("ai", data.ai, data.ai_kinds, ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"]);
-  showBreakdown("previews", data.previews, data.preview_kinds, ["Standard", "1:1", "Removed photos",
-    "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed", "Smart, other"]);
+  const count = (v) => v.toLocaleString();
+  const inFolders = (e) => sum(e.bytes);
+
+  // Sizes by kind; `short` heads the folder columns of the kinds.
+  function byKind(breakdown, kinds, short) {
+    return breakdown && {
+      heading: "By folder",
+      measure: inFolders,
+      sortBy: 2,
+      summary(totals) {
+        totals.append(row(["Kind", "Size", "Recoverable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+        breakdown.kinds.forEach((k, i) => {
+          if (!k.entries) return;
+          const [id, title] = kinds[i];
+          const label = title.replace(/^(AI|Previews): /, "");
+          totals.append(row([
+            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.recoverable),
+            count(k.entries), count(k.photos), count(k.folders),
+          ], [1, 2, 3, 4, 5]));
+        });
+      },
+      // Kinds found in folders get a column.
+      columns(roots) {
+        const shown = breakdown.kinds.map((k, i) => i).filter((i) => roots.some((f) => f.bytes[i]));
+        return [
+          ["Folder", (e) => e.name],
+          ["Size", inFolders, size],
+          ["Recoverable", (e) => e.recoverable, size],
+          ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
+          ["Photos", (e) => e.photos, count],
+        ];
+      },
+    };
+  }
+
+  // What each cleanup choice removes. Kinds: either choice, only All, kept.
+  function historyView(breakdown, developKnown) {
+    const develop = (e) => e.bytes[0];
+    const unknown = () => "not estimated";
+    return breakdown && {
+      heading: "By folder, sized by what Clear All would remove",
+      measure: (e) => e.recoverable,
+      sortBy: 1,
+      summary(totals) {
+        const [both, allOnly, kept] = breakdown.kinds;
+        const steps = both.entries + allOnly.entries + kept.entries;
+        const bytes = both.bytes + allOnly.bytes + kept.bytes;
+        totals.append(row(["Clear History Steps choice", "Steps removed", "Recoverable", "Share of step data"], [1, 2, 3], true));
+        totals.append(row([
+          "All History Steps Except Last", count(both.entries + allOnly.entries),
+          size(both.recoverable + allOnly.recoverable), percent(both.recoverable + allOnly.recoverable, bytes),
+        ], [1, 2, 3]));
+        totals.append(row([
+          "Develop History Steps Except Last", developKnown ? count(both.entries) : unknown(),
+          developKnown ? size(both.recoverable) : unknown(), developKnown ? percent(both.recoverable, bytes) : "",
+        ], [1, 2, 3]));
+        totals.append(row(["All history now", `${count(steps)} steps`, size(bytes), ""], [1, 2, 3]));
+      },
+      columns(roots, open, listed) {
+        const share = (e) => percent(e.recoverable, sum(listed().map((x) => x.recoverable)));
+        return [
+          ["Folder", (e) => e.name],
+          ["Clear All", (e) => e.recoverable, size],
+          ["Clear Develop", develop, developKnown ? size : unknown],
+          ["Share here", (e) => e.recoverable, (v) => share({ recoverable: v })],
+          ["History", inFolders, size],
+          ["Steps", (e) => e.steps, count],
+          ["Photos", (e) => e.photos, count],
+          ["Per photo", (e) => (e.photos ? inFolders(e) / e.photos : 0), size],
+          ["Largest photo", (e) => e.largest, size],
+        ];
+      },
+    };
+  }
+
+  showBreakdown("ai", data.ai, byKind(data.ai, data.ai_kinds,
+    ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"]));
+  showBreakdown("previews", data.previews, byKind(data.previews, data.preview_kinds, ["Standard", "1:1",
+    "Removed photos", "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed",
+    "Smart, other"]));
+  showBreakdown("history", data.history, historyView(data.history, data.history_develop_known));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMaps);
 
   document.querySelectorAll("#tabs button").forEach((button) => {
@@ -365,7 +429,7 @@
   });
   // Lets a link open a page or a group directly: report.html#advanced, #catalog
   const target = location.hash.slice(1);
-  if (target === "advanced" || (["ai", "previews"].includes(target) && data[target])) {
+  if (target === "advanced" || (["ai", "previews", "history"].includes(target) && data[target])) {
     document.querySelector(`[data-page="${target}"]`).click();
     // The hash also names the section, so the browser would scroll past the heading.
     addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));

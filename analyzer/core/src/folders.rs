@@ -25,6 +25,11 @@ pub struct Folder {
     pub own_recoverable: u64,
     pub photos: u64,
     pub own_photos: u64,
+    /// History steps, and the most history of any one photo; 0 elsewhere.
+    pub steps: u64,
+    pub own_steps: u64,
+    pub largest: u64,
+    pub own_largest: u64,
 }
 
 #[derive(Serialize)]
@@ -35,6 +40,21 @@ pub struct Breakdown {
 }
 
 impl Breakdown {
+    /// Counts one kind as part of another, which leaves the first empty.
+    pub fn merge(&mut self, from: usize, into: usize) {
+        let kind = std::mem::take(&mut self.kinds[from]);
+        let target = &mut self.kinds[into];
+        target.entries += kind.entries;
+        target.bytes += kind.bytes;
+        target.recoverable += kind.recoverable;
+        target.photos = target.photos.max(kind.photos);
+        target.folders = target.folders.max(kind.folders);
+        for folder in &mut self.folders {
+            folder.bytes[into] += std::mem::take(&mut folder.bytes[from]);
+            folder.own[into] += std::mem::take(&mut folder.own[from]);
+        }
+    }
+
     pub fn redact(&mut self) {
         for (number, folder) in self.folders.iter_mut().enumerate() {
             folder.name = format!("Folder {}", number + 1);
@@ -92,6 +112,10 @@ impl<'c> Tree<'c> {
                 own_recoverable: 0,
                 photos: 0,
                 own_photos: 0,
+                steps: 0,
+                own_steps: 0,
+                largest: 0,
+                own_largest: 0,
             });
         }
         index
@@ -161,6 +185,40 @@ impl<'c> Tree<'c> {
         Ok(())
     }
 
+    /// Counts the history steps of one photo, given as a number and size for
+    /// each kind. Everything but the `kept` kind can be recovered.
+    pub fn add_history(
+        &mut self,
+        image: i64,
+        parts: &[(u64, u64)],
+        kept: usize,
+    ) -> rusqlite::Result<()> {
+        let folder = self.folder_of(image)?;
+        let (mut steps, mut total) = (0, 0);
+        for (kind, &(count, bytes)) in parts.iter().enumerate() {
+            if count == 0 {
+                continue;
+            }
+            let recoverable = if kind == kept { 0 } else { bytes };
+            self.kinds[kind].entries += count;
+            self.kinds[kind].bytes += bytes;
+            self.kinds[kind].recoverable += recoverable;
+            self.photos[kind].insert(image);
+            self.used_folders[kind].insert(folder);
+            self.folders[folder].own[kind] += bytes;
+            self.folders[folder].own_recoverable += recoverable;
+            steps += count;
+            total += bytes;
+        }
+        let folder = &mut self.folders[folder];
+        folder.own_steps += steps;
+        folder.own_largest = folder.own_largest.max(total);
+        if self.counted.insert(image) {
+            folder.own_photos += 1;
+        }
+        Ok(())
+    }
+
     /// Counts an item that belongs to no folder, such as a database file.
     pub fn add_elsewhere(&mut self, kind: usize, bytes: u64) {
         self.kinds[kind].entries += 1;
@@ -192,6 +250,8 @@ impl<'c> Tree<'c> {
             }
             folder.recoverable += folder.own_recoverable;
             folder.photos += folder.own_photos;
+            folder.steps += folder.own_steps;
+            folder.largest = folder.largest.max(folder.own_largest);
             if let Some(parent) = folder.parent {
                 let parent = &mut above[parent];
                 for (sum, add) in parent.bytes.iter_mut().zip(&folder.bytes) {
@@ -199,6 +259,8 @@ impl<'c> Tree<'c> {
                 }
                 parent.recoverable += folder.recoverable;
                 parent.photos += folder.photos;
+                parent.steps += folder.steps;
+                parent.largest = parent.largest.max(folder.largest);
             }
         }
         Breakdown {

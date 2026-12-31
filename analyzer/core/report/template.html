@@ -58,11 +58,11 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
 <div id="about" class="muted"></div>
 <div id="notes"></div>
 <div class="hero" id="hero"></div>
-<p class="muted">How much of the history can be recovered is not estimated yet.</p>
 <nav id="tabs" role="tablist">
   <button role="tab" data-page="overview" aria-selected="true">Overview</button>
   <button role="tab" data-page="ai" aria-selected="false" hidden>AI data</button>
   <button role="tab" data-page="previews" aria-selected="false" hidden>Previews</button>
+  <button role="tab" data-page="history" aria-selected="false" hidden>History</button>
   <button role="tab" data-page="advanced" aria-selected="false">Advanced</button>
 </nav>
 <section id="overview">
@@ -84,6 +84,13 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
   <p class="muted">Recoverable means 1:1 previews, which Discard 1:1 Previews removes; smart previews whose
     original is on a connected disk; and previews of photos no longer in the catalog. It is an estimate.
     Without smart previews you cannot edit a photo while its original is disconnected.</p>
+  <div class="breakdown"></div>
+</section>
+<section id="history" hidden>
+  <p class="muted">What each Clear History Steps choice would remove, as stored step data. The history table on
+    disk is larger, and the space returns only after Optimize Catalog. Both choices keep the newest step; the
+    Develop choice also keeps dated steps, such as imports, exports and virtual copies. Clearing cannot be undone, so back up
+    first. These are estimates. AI data released by clearing is shown under AI data.</p>
   <div class="breakdown"></div>
 </section>
 <section id="advanced" hidden>

@@ -6,6 +6,7 @@ mod db;
 mod disk;
 mod error;
 mod folders;
+mod history;
 mod previews;
 mod report;
 mod run_dir;

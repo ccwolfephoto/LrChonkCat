@@ -74,6 +74,8 @@ Previews have `preview_standard`, `preview_full` (1:1), `preview_orphaned`, `pre
 
 In `report.json`, `ai` and `previews` each hold `kinds` and a `folders` tree, and are null without a breakdown. A note gives the reason, except in a redacted report.
 
+The `develop_history` finding's `reclaimable_bytes` is for Clear All History Steps Except Last, and its advice gives both choices. In `report.json`, `history` holds the three `history_kinds` and a `folders` tree, with `history_develop_known` false if the Develop choice could not be estimated.
+
 A skipped breakdown gives the same single findings (`ai_data`, or `previews` and `smart_previews`). A skipped history breakdown leaves the `develop_history` finding with its size and no estimates. The report says what was not chosen, also when redacted.
 
 ### tables.csv

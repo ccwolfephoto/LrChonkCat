@@ -566,3 +566,162 @@ fn previews_without_a_readable_database_keep_their_totals() {
         .iter()
         .any(|f| f["finding_id"] == "smart_previews" && f["bytes"] == 3050));
 }
+
+/// Photos 1 and 2 in a root folder's `2020/` and `2020/June/`, photo 3 in `2021/`.
+/// Step sizes are powers of ten or two, so each sum shows which steps it holds.
+fn history_fixture(import: &str) -> Fixture {
+    let fixture = Fixture::new(1);
+    let db = Connection::open(&fixture.catalog).unwrap();
+    db.execute_batch(
+        "DROP TABLE Adobe_images;
+         DROP TABLE Adobe_libraryImageDevelopHistoryStep;
+         CREATE TABLE Adobe_images (id_local INTEGER PRIMARY KEY, rootFile INTEGER);
+         CREATE TABLE AgLibraryFile (id_local INTEGER PRIMARY KEY, folder INTEGER);
+         CREATE TABLE AgLibraryFolder (id_local INTEGER PRIMARY KEY, pathFromRoot TEXT, rootFolder INTEGER);
+         CREATE TABLE AgLibraryRootFolder (id_local INTEGER PRIMARY KEY, name TEXT, absolutePath TEXT);
+         CREATE TABLE Adobe_libraryImageDevelopHistoryStep
+             (id_local INTEGER PRIMARY KEY, image INTEGER, dateCreated REAL, name TEXT, text BLOB);
+         INSERT INTO AgLibraryRootFolder VALUES (1, 'Pictures', '/Volumes/Pictures/');
+         INSERT INTO AgLibraryFolder VALUES (1, '2020/', 1), (2, '2020/June/', 1), (3, '2021/', 1);
+         INSERT INTO AgLibraryFile VALUES (1, 1), (2, 2), (3, 3);
+         INSERT INTO Adobe_images VALUES (1, 1), (2, 2), (3, 3);",
+    )
+    .unwrap();
+    // Photo, order, name, bytes.
+    let steps = [
+        (1, 1, import, 1),
+        (1, 2, "Exposure", 10),
+        (1, 3, "Contrast", 100),
+        (1, 4, "Export - Hard Drive (9/2/2010 12:47:40 AM)", 1000),
+        (2, 1, import, 2),
+        (2, 2, "Crop", 20),
+        (2, 3, "Tint", 200),
+        (3, 1, import, 4),
+    ];
+    for (image, at, name, bytes) in steps {
+        db.execute(
+            "INSERT INTO Adobe_libraryImageDevelopHistoryStep (image, dateCreated, name, text) \
+             VALUES (?1, ?2, ?3, zeroblob(?4))",
+            (image, at, name, bytes),
+        )
+        .unwrap();
+    }
+    fixture
+}
+
+fn folder<'a>(report: &'a serde_json::Value, name: &str) -> &'a serde_json::Value {
+    let folders = report["history"]["folders"].as_array().unwrap();
+    folders.iter().find(|f| f["name"] == name).unwrap()
+}
+
+#[test]
+fn history_is_estimated_for_both_choices_by_folder() {
+    let fixture = history_fixture("Import (1/22/2008 12:04:27 AM)");
+    let options = fixture.options("out", Mode::Snapshot);
+    run(&options).unwrap();
+    let report = report(&options.out);
+
+    // Develop removes 10 and 20; All also removes 1, 100, 2 (imports and the
+    // newest develop step under an export).
+    let kinds = &report["history"]["kinds"];
+    assert_eq!(kinds[0]["recoverable"], 30);
+    assert_eq!(kinds[1]["recoverable"], 103);
+    assert_eq!(kinds[2]["bytes"], 1000 + 200 + 4);
+    assert_eq!(report["history_develop_known"], true);
+
+    let year = folder(&report, "2020");
+    assert_eq!(year["recoverable"], 133);
+    assert_eq!(year["own_recoverable"], 111);
+    assert_eq!(year["steps"], 7);
+    assert_eq!(year["photos"], 2);
+    assert_eq!(year["largest"], 1111);
+    let june = folder(&report, "June");
+    assert_eq!(june["recoverable"], 22);
+    assert_eq!(folder(&report, "Pictures")["recoverable"], 133);
+    assert_eq!(
+        folder(&report, "Pictures")["bytes"],
+        serde_json::json!([30, 103, 1204])
+    );
+
+    let finding = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["finding_id"] == "develop_history")
+        .unwrap();
+    assert_eq!(finding["reclaimable_bytes"], 133);
+    assert_eq!(finding["photo_count"], 3);
+    let advice = finding["advice"].as_str().unwrap();
+    assert!(
+        advice.contains("All History Steps Except Last: about 133 B"),
+        "{advice}"
+    );
+    assert!(
+        advice.contains("Develop History Steps Except Last: about 30 B"),
+        "{advice}"
+    );
+}
+
+#[test]
+fn the_develop_choice_is_not_guessed_without_a_dated_step() {
+    let fixture = history_fixture("Importation");
+    let db = Connection::open(&fixture.catalog).unwrap();
+    db.execute_batch("DELETE FROM Adobe_libraryImageDevelopHistoryStep WHERE name LIKE 'Export%'")
+        .unwrap();
+    let options = fixture.options("out", Mode::Snapshot);
+    run(&options).unwrap();
+    let report = report(&options.out);
+
+    assert_eq!(report["history_develop_known"], false);
+    assert_eq!(report["history"]["kinds"][0]["recoverable"], 0);
+    assert_eq!(
+        report["history"]["kinds"][1]["recoverable"],
+        1 + 10 + 2 + 20
+    );
+}
+
+#[test]
+fn redacted_history_holds_no_folder_names() {
+    let fixture = history_fixture("Import (1/22/2008 12:04:27 AM)");
+    let mut options = fixture.options("out", Mode::Snapshot);
+    options.redact = true;
+    run(&options).unwrap();
+    let page = fs::read_to_string(options.out.join("report.json")).unwrap();
+    assert!(!page.contains("Pictures") && !page.contains("June"));
+    assert_eq!(
+        report(&options.out)["history"]["folders"][0]["name"],
+        "Folder 1"
+    );
+}
+
+#[test]
+fn history_of_twenty_thousand_photos_adds_up() {
+    let fixture = history_fixture("Import (1/22/2008 12:04:27 AM)");
+    let db = Connection::open(&fixture.catalog).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 4 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+         INSERT INTO Adobe_images SELECT i, 1 + i % 3 FROM n;
+         INSERT INTO Adobe_libraryImageDevelopHistoryStep (image, dateCreated, name, text)
+             SELECT id_local, k.column1, k.column2, zeroblob(100) FROM Adobe_images,
+             (VALUES (1, 'Exposure'), (2, 'Contrast'), (3, 'Crop')) k WHERE id_local > 3;",
+    )
+    .unwrap();
+    let options = fixture.options("out", Mode::Snapshot);
+    run(&options).unwrap();
+    let report = report(&options.out);
+
+    let folders = report["history"]["folders"].as_array().unwrap();
+    for (at, parent) in folders.iter().enumerate() {
+        let children = folders.iter().filter(|f| f["parent"] == at);
+        let below: u64 = children.map(|f| f["recoverable"].as_u64().unwrap()).sum();
+        assert_eq!(
+            parent["recoverable"].as_u64().unwrap(),
+            below + parent["own_recoverable"].as_u64().unwrap()
+        );
+    }
+    assert_eq!(folder(&report, "Pictures")["photos"], 20000);
+    assert_eq!(
+        folder(&report, "Pictures")["recoverable"],
+        133 + 19997 * 200
+    );
+}
