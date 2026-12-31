@@ -2,7 +2,7 @@
 
 A disk space analyzer for Adobe Lightroom Classic. It aims to show where Lightroom's disk space goes, how much of it you can get back, and which folders are responsible.
 
-> **Status: early development.** On macOS the plugin reports the disk space used by the catalog, its tables and the folders beside it. It does not yet estimate what you can recover from history, AI data or previews, or break anything down by folder. Some of what follows is still planned.
+> **Status: early development.** On macOS the plugin reports the disk space used by the catalog, its tables and the folders beside it, and breaks AI data down by kind and folder. It does not yet estimate what you can recover from catalog history or previews. Some of what follows is still planned.
 
 To try it, follow the [install guide](packaging/INSTALL.md) with a zip from [Releases](https://github.com/ccwolfephoto/LrChonkCat/releases), or add `plugin/LrChonkCat.lrplugin` from a clone of this repository.
 

@@ -1,4 +1,5 @@
 //! Turns the measurements into findings and writes the result files.
+use crate::ai;
 use crate::db::{self, Database};
 use crate::disk::Disk;
 use crate::run_dir::{RunDir, FORMAT_VERSION};
@@ -39,6 +40,8 @@ struct Report<'a> {
     notes: Vec<String>,
     findings: Vec<Finding>,
     database: &'a Database,
+    ai: Option<&'a ai::Breakdown>,
+    ai_kinds: [&'static str; 6],
     sql: [(&'static str, &'static str); 4],
 }
 
@@ -121,13 +124,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         disk.wal.saturating_sub(in_wal),
         "Quit Lightroom normally.",
     ));
-    all.push(finding(
-        "ai_data",
-        "ai_data",
-        "AI data (Denoise, Remove, masks)",
-        disk.ai_data,
-        "Delete AI edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom.",
-    ));
+    ai_findings(database.ai.as_ref(), disk.ai_data, &mut all);
     all.push(finding(
         "previews",
         "previews",
@@ -173,15 +170,47 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
     all
 }
 
+/// One finding for each kind of AI data, or one for all of it if it could not
+/// be broken down. The sizes add up to the folder on disk.
+fn ai_findings(ai: Option<&ai::Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
+    let Some(ai) = ai else {
+        all.push(finding(
+            "ai_data",
+            "ai_data",
+            "AI data (Denoise, Remove, masks)",
+            on_disk,
+            "Delete AI edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom.",
+        ));
+        return;
+    };
+    let mut entries = 0;
+    for ((id, title, advice), kind) in ai::KINDS.into_iter().zip(&ai.kinds) {
+        let mut found = finding(id, "ai_data", title, kind.bytes, advice);
+        found.reclaimable_bytes = Some(kind.recoverable);
+        found.confidence = "medium";
+        found.photo_count = kind.photos;
+        found.folder_count = kind.folders;
+        entries += kind.bytes;
+        all.push(found);
+    }
+    all.push(finding(
+        "ai_overhead",
+        "ai_data",
+        "AI: Database files and overhead",
+        on_disk.saturating_sub(entries),
+        "Managed by Lightroom.",
+    ));
+}
+
 pub fn write(
     options: &Options,
     catalog: &Path,
-    database: &Database,
+    mut database: Database,
     disk: &Disk,
     unstable: bool,
     run_dir: &RunDir,
 ) -> Result<(), Error> {
-    let findings = findings(database, disk);
+    let findings = findings(&database, disk);
     let mut notes = Vec::new();
     if options.mode == Mode::Live {
         notes.push(
@@ -204,6 +233,15 @@ pub fn write(
             "{} files or folders could not be read, so some sizes are low.",
             disk.unreadable
         ));
+    }
+
+    if database.ai.is_none() && disk.ai_data > 0 {
+        notes.push("The AI data could not be broken down, so only its total size is shown.".into());
+    }
+    if options.redact {
+        if let Some(ai) = &mut database.ai {
+            ai.redact();
+        }
     }
 
     let path = |p: &Path, stand_in: &str| {
@@ -231,7 +269,9 @@ pub fn write(
         total_bytes: findings.iter().map(|f| f.bytes).sum(),
         notes,
         findings,
-        database,
+        database: &database,
+        ai: database.ai.as_ref(),
+        ai_kinds: ai::KINDS.map(|k| k.1),
         sql: [
             ("Sizes", db::SQL_DBSTAT),
             ("Table of each index", db::SQL_TABLES),

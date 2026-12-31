@@ -1,4 +1,5 @@
 //! Table and page statistics from the catalog, through SQLite's `dbstat`.
+use crate::ai;
 use crate::run_dir::RunDir;
 use crate::snapshot::fingerprint;
 use crate::Error;
@@ -40,6 +41,9 @@ pub struct Database {
     pub recognized: bool,
     pub verified: Option<bool>,
     pub tables: Vec<Table>,
+    /// The AI data matched to this catalog, if both could be read.
+    #[serde(skip)]
+    pub ai: Option<ai::Breakdown>,
 }
 
 /// The catalog category a table belongs to.
@@ -81,16 +85,22 @@ pub fn check_header(catalog: &Path) -> Result<bool, Error> {
 }
 
 /// Reads the temporary copy, which is the only database ever opened for writing.
-pub fn read_copy(copy: &Path, verify: bool, run_dir: &RunDir) -> Result<Database, Error> {
+pub fn read_copy(
+    copy: &Path,
+    store: Option<&ai::Store>,
+    verify: bool,
+    run_dir: &RunDir,
+) -> Result<Database, Error> {
     let wal_mode = check_header(copy)?;
     let connection = Connection::open(copy)?;
-    read(&connection, wal_mode, verify, run_dir)
+    read(&connection, wal_mode, store, verify, run_dir)
 }
 
 /// Reads the original file without locks, ignoring the WAL. The second value
 /// is true if the file changed during every attempt.
 pub fn read_live(
     catalog: &Path,
+    store: Option<&ai::Store>,
     verify: bool,
     run_dir: &RunDir,
     attempts: u32,
@@ -99,7 +109,8 @@ pub fn read_live(
     let mut attempt = 1;
     loop {
         let before = fingerprint(catalog)?;
-        let result = open_immutable(catalog).and_then(|c| read(&c, wal_mode, verify, run_dir));
+        let result =
+            open_immutable(catalog).and_then(|c| read(&c, wal_mode, store, verify, run_dir));
         // Only the main file is read, so changes to the WAL do not matter.
         let unchanged = fingerprint(catalog)?[0] == before[0];
         match result {
@@ -135,6 +146,7 @@ fn immutable_uri(path: &Path) -> String {
 fn read(
     connection: &Connection,
     wal_mode: bool,
+    store: Option<&ai::Store>,
     verify: bool,
     run_dir: &RunDir,
 ) -> Result<Database, Error> {
@@ -202,6 +214,13 @@ fn read(
         };
     }
 
+    let ai = match store.map(|store| ai::breakdown(connection, store, run_dir)) {
+        Some(Ok(breakdown)) => Some(breakdown),
+        // A layout we do not know still gets the total size of the AI data.
+        Some(Err(Error::Internal(_))) | None => None,
+        Some(Err(other)) => return Err(other),
+    };
+
     let verified = if verify {
         run_dir.progress(90, "Checking integrity")?;
         match connection.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0)) {
@@ -224,5 +243,6 @@ fn read(
         recognized: schema.contains_key("Adobe_images"),
         verified,
         tables,
+        ai,
     })
 }

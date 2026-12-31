@@ -3,6 +3,7 @@ use chonkcat_core::{run, Error, Mode, Options};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -213,4 +214,177 @@ fn redacted_reports_hold_no_paths() {
         assert!(!text.contains("chonkcat-test-"), "{name}");
         assert!(!text.contains("Été 2026"), "{name}");
     }
+}
+
+/// A settings text as Lightroom stores history: a length, then a zlib stream.
+fn compressed(text: &str) -> Vec<u8> {
+    let mut out = (text.len() as u32).to_be_bytes().to_vec();
+    let mut zip = flate2::write::ZlibEncoder::new(&mut out, flate2::Compression::default());
+    zip.write_all(text.as_bytes()).unwrap();
+    zip.finish().unwrap();
+    out
+}
+
+fn key(n: u32) -> String {
+    format!("{n:032X}")
+}
+
+/// Two photos in two folders, and AI data of each sort beside the catalog.
+fn ai_fixture() -> Fixture {
+    let fixture = Fixture::new(0);
+    let db = Connection::open(&fixture.catalog).unwrap();
+    db.execute_batch(
+        "DROP TABLE Adobe_images;
+         DROP TABLE Adobe_libraryImageDevelopHistoryStep;
+         CREATE TABLE Adobe_images (id_local INTEGER PRIMARY KEY, rootFile INTEGER);
+         CREATE TABLE AgLibraryFile (id_local INTEGER PRIMARY KEY, folder INTEGER);
+         CREATE TABLE AgLibraryFolder
+             (id_local INTEGER PRIMARY KEY, rootFolder INTEGER, pathFromRoot TEXT);
+         CREATE TABLE AgLibraryRootFolder
+             (id_local INTEGER PRIMARY KEY, name TEXT, absolutePath TEXT);
+         CREATE TABLE Adobe_libraryImageDevelopHistoryStep
+             (id_local INTEGER PRIMARY KEY, image INTEGER, dateCreated REAL, text BLOB);
+         CREATE TABLE Adobe_imageDevelopSettings
+             (id_local INTEGER PRIMARY KEY, image INTEGER, text TEXT);
+         CREATE TABLE Adobe_libraryImageDevelopSnapshot
+             (id_local INTEGER PRIMARY KEY, image INTEGER, text BLOB);
+         CREATE TABLE Adobe_imageDevelopBeforeSettings
+             (id_local INTEGER PRIMARY KEY, developSettings INTEGER, beforeText TEXT);
+         INSERT INTO AgLibraryRootFolder VALUES
+             (1, 'Weddings', '/a/Weddings/'), (2, 'Recitals', '/a/Recitals/');
+         INSERT INTO AgLibraryFolder VALUES (1, 1, '2024/June/'), (2, 2, '');
+         INSERT INTO AgLibraryFile VALUES (1, 1), (2, 2);
+         INSERT INTO Adobe_images VALUES (1, 1), (2, 2);",
+    )
+    .unwrap();
+
+    // Key 1: Denoise, in current settings of photo 1.
+    // Key 5: applied by both photos, so it counts once, with photo 1.
+    let current = format!(
+        "s = {{ OriginalInstanceDigest = \"{}\", pm_patch = \"{}\" }}",
+        key(1),
+        key(5)
+    );
+    db.execute(
+        "INSERT INTO Adobe_imageDevelopSettings VALUES (1, 1, ?1), (2, 2, ?2)",
+        [current, format!("s = {{ pm_patch = \"{}\" }}", key(5))],
+    )
+    .unwrap();
+    // Key 2: only in an older step. Key 3: only in the newest step.
+    for (id, when, text) in [
+        (1, 1.0, format!("s = {{ MaskDigest = \"{}\" }}", key(2))),
+        (
+            2,
+            2.0,
+            format!("s = {{ pm_patch_variation = \"{}\" }}", key(3)),
+        ),
+    ] {
+        db.execute(
+            "INSERT INTO Adobe_libraryImageDevelopHistoryStep VALUES (?1, 1, ?2, ?3)",
+            rusqlite::params![id, when, compressed(&text)],
+        )
+        .unwrap();
+    }
+    drop(db);
+
+    // Key 4: nothing refers to it.
+    let mut store = fixture.catalog.clone().into_os_string();
+    store.push("-data");
+    let mut options = rocksdb::Options::default();
+    options.create_if_missing(true);
+    let store = rocksdb::DB::open(&options, store).unwrap();
+    for (n, bytes) in [(1, 10_000), (2, 2_000), (3, 300), (4, 40), (5, 5)] {
+        store.put(key(n), vec![7; bytes]).unwrap();
+    }
+    fixture
+}
+
+fn report(out: &Path) -> serde_json::Value {
+    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn ai_data_is_split_by_kind_and_folder() {
+    let fixture = ai_fixture();
+    let folder = fixture.catalog.parent().unwrap().to_path_buf();
+    let before = contents(&folder);
+    for (out, mode) in [("snapshot", Mode::Snapshot), ("live", Mode::Live)] {
+        let options = fixture.options(out, mode);
+        assert_eq!(run(&options).unwrap(), "ok");
+        assert!(contents(&folder) == before, "{mode:?} changed the folder");
+        assert!(!options.out.join("rocksdb-log").exists());
+    }
+    let report = report(&fixture.root.join("snapshot"));
+
+    let kinds: Vec<(u64, u64)> = report["ai"]["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| {
+            (
+                k["bytes"].as_u64().unwrap(),
+                k["recoverable"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    // Denoise, applied patch, variation, mask, other, unreferenced.
+    assert_eq!(
+        kinds,
+        [
+            (10_000, 0),
+            (5, 0),
+            (300, 0),
+            (2_000, 2_000),
+            (0, 0),
+            (40, 40)
+        ]
+    );
+
+    // The findings add up to the folder on disk.
+    let on_disk: u64 = contents(&folder)
+        .iter()
+        .filter(|(path, _)| path.to_string_lossy().contains(".lrcat-data"))
+        .map(|(_, bytes)| bytes.len() as u64)
+        .sum();
+    let found: u64 = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["kind"] == "ai_data")
+        .map(|f| f["bytes"].as_u64().unwrap())
+        .sum();
+    assert_eq!(found, on_disk);
+
+    // Each folder is its own entries plus its subfolders.
+    let total = |f: &serde_json::Value| -> u64 {
+        f["bytes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_u64().unwrap())
+            .sum()
+    };
+    let folders = report["ai"]["folders"].as_array().unwrap();
+    let named = |name: &str| folders.iter().find(|f| f["name"] == name).unwrap();
+    assert_eq!(total(named("Weddings")), 12_305);
+    assert_eq!(total(named("2024")), 12_305);
+    assert_eq!(total(named("June")), 12_305);
+    assert_eq!(total(named("Unknown folder")), 40);
+    assert!(folders
+        .iter()
+        .all(|f| f["name"] != "Recitals" || total(f) == 0));
+    assert_eq!(named("Weddings")["recoverable"], 2_000);
+}
+
+#[test]
+fn redacted_reports_hold_no_folder_names() {
+    let fixture = ai_fixture();
+    let mut options = fixture.options("out", Mode::Snapshot);
+    options.redact = true;
+    run(&options).unwrap();
+    for name in ["report.json", "report.html"] {
+        let text = fs::read_to_string(options.out.join(name)).unwrap();
+        assert!(!text.contains("Weddings"), "{name}");
+    }
+    assert_eq!(report(&options.out)["ai"]["folders"][0]["name"], "Folder 1");
 }

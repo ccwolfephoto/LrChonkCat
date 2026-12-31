@@ -12,6 +12,7 @@
   const typeSlots = {
     develop_history: 1, xmp: 2, develop_settings: 3, records: 4, indexes: 5,
     before_settings: 6, free_pages: 7, plugin_data: 8, helper: 1, sync: 2,
+    ai_denoise: 1, ai_remove: 2, ai_variations: 3, ai_masks: 4, ai_other: 5, ai_unreferenced: 7,
   };
   const color = (slot) =>
     getComputedStyle(document.documentElement).getPropertyValue(slot ? `--series-${slot}` : "--rest").trim();
@@ -191,6 +192,141 @@
     $("sql").append(element("div", label, "muted"), element("pre", sql));
   });
 
+  let drawMap = null; // set when there is AI data to show
+  if (data.ai) {
+    document.querySelector('[data-page="ai"]').hidden = false;
+    const kindKeys = ["ai_denoise", "ai_remove", "ai_variations", "ai_masks", "ai_other", "ai_unreferenced"];
+    const sum = (list) => list.reduce((s, n) => s + n, 0);
+    const named = (title, slot) => {
+      const name = element("span");
+      const key = element("span", "", "key");
+      key.style.background = color(slot);
+      name.append(key, title);
+      return name;
+    };
+    const kinds = $("kinds");
+    kinds.append(row(["Kind", "Size", "Recoverable", "Entries", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+    data.ai.kinds.forEach((k, i) => {
+      if (!k.entries) return;
+      kinds.append(row([
+        named(data.ai_kinds[i].replace("AI: ", ""), typeSlots[kindKeys[i]]), size(k.bytes), size(k.recoverable),
+        k.entries.toLocaleString(), k.photos.toLocaleString(), k.folders.toLocaleString(),
+      ], [1, 2, 3, 4, 5]));
+    });
+
+    const shortNames = ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"];
+    const folders = data.ai.folders;
+    const children = new Map();
+    folders.forEach((f, i) => {
+      if (!children.has(f.parent)) children.set(f.parent, []);
+      children.get(f.parent).push(i);
+    });
+    // Kinds that are present get a column.
+    const shown = data.ai.kinds.map((k, i) => i).filter((i) => data.ai.kinds[i].entries);
+    const columns = [
+      ["Folder", (e) => e.name],
+      ["Size", (e) => sum(e.bytes), size],
+      ["Recoverable", (e) => e.recoverable, size],
+      ...shown.map((i) => [shortNames[i], (e) => e.bytes[i], size]),
+      ["Photos", (e) => e.photos, (v) => v.toLocaleString()],
+    ];
+    const numeric = columns.map((_, i) => i).slice(1);
+    let at = null, sortBy = 2, ascending = false;
+    const map = echarts.init($("map"), null, { renderer: "svg" });
+
+    const entries = () => {
+      const list = (children.get(at) || []).map((i) => ({ ...folders[i], id: i, opens: true }));
+      const own = at === null ? null : folders[at];
+      // The folder's own photos are one entry, so the parts add up to the total.
+      if (own && sum(own.own) > 0 && list.length) {
+        list.push({ name: "Photos in this folder", bytes: own.own, recoverable: own.own_recoverable, photos: own.own_photos });
+      }
+      return list;
+    };
+    const enter = (id) => { at = id; drawFolders(); };
+    drawMap = () => {
+      if ($("ai").hidden) return;
+      const list = entries();
+      // A folder without subfolders is shown as a single tile.
+      const tiles = list.length ? list : [folders[at]];
+      const surface = getComputedStyle(document.body).backgroundColor;
+      const whole = sum(tiles.map((e) => sum(e.bytes)));
+      map.resize();
+      map.setOption({
+        animation: false,
+        tooltip: {
+          confine: true,
+          backgroundColor: surface,
+          textStyle: { color: getComputedStyle(document.body).color },
+          formatter: (p) => {
+            const box = element("div", p.name);
+            box.append(element("br"), element("b", size(p.value)), ` (${percent(p.value, whole)})`);
+            return box;
+          },
+        },
+        series: [{
+          type: "treemap",
+          roam: false, nodeClick: false, breadcrumb: { show: false },
+          left: 0, top: 0, width: "100%", height: "100%",
+          itemStyle: { color: color(1), borderColor: surface, borderWidth: 1, gapWidth: 2 },
+          label: { show: true, color: "#ffffff", overflow: "truncate" },
+          data: tiles.map((e) => ({
+            name: e.name, value: sum(e.bytes), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
+          })),
+        }],
+      }, true);
+    };
+    function drawFolders() {
+      const crumbs = $("ai-crumbs");
+      crumbs.textContent = "";
+      if (at === null) {
+        crumbs.textContent = "All folders. Click one to see what is in it.";
+      } else {
+        const path = [];
+        for (let i = at; i !== null; i = folders[i].parent) path.unshift(i);
+        const top = element("button", "All folders");
+        top.onclick = () => enter(null);
+        crumbs.append(top);
+        path.forEach((i) => {
+          if (i === at) return crumbs.append(" / ", folders[i].name);
+          const up = element("button", folders[i].name);
+          up.onclick = () => enter(i);
+          crumbs.append(" / ", up);
+        });
+      }
+      const value = columns[sortBy][1];
+      const list = entries().sort((a, b) => {
+        const x = value(a), y = value(b);
+        return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y || sum(a.bytes) - sum(b.bytes));
+      });
+      const table = $("folders");
+      table.textContent = "";
+      const head = row(columns.map((c) => c[0]), numeric, true);
+      [...head.children].forEach((th, i) => {
+        th.dataset.sort = i;
+        th.tabIndex = 0;
+        if (i === sortBy) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        th.onclick = () => { ascending = i === sortBy ? !ascending : i === 0; sortBy = i; drawFolders(); };
+        th.onkeydown = (e) => { if (e.key === "Enter") th.onclick(); };
+      });
+      table.append(head);
+      list.forEach((e) => {
+        const tr = row(columns.map(([, get, format]) => (format ? format(get(e)) : get(e))), numeric);
+        if (e.opens) {
+          tr.dataset.open = e.id;
+          tr.tabIndex = 0;
+          tr.onclick = () => enter(e.id);
+          tr.onkeydown = (k) => { if (k.key === "Enter") tr.onclick(); };
+        }
+        table.append(tr);
+      });
+      drawMap();
+    }
+    map.on("click", (e) => { if (e.data && e.data.id !== undefined) enter(e.data.id); });
+    drawFolders();
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMap);
+  }
+
   document.querySelectorAll("#tabs button").forEach((button) => {
     button.onclick = () => {
       document.querySelectorAll("#tabs button").forEach((b) => {
@@ -199,14 +335,15 @@
         $(b.dataset.page).hidden = !chosen;
       });
       chart.resize();
+      if (drawMap) drawMap();
     };
   });
   // Lets a link open a page or a group directly: report.html#advanced, #catalog
   const target = location.hash.slice(1);
-  if (target === "advanced") {
-    document.querySelector('[data-page="advanced"]').click();
+  if (target === "advanced" || (target === "ai" && data.ai)) {
+    document.querySelector(`[data-page="${target}"]`).click();
     // The hash also names the section, so the browser would scroll past the heading.
-    addEventListener("load", () => scrollTo(0, 0));
+    addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));
   }
   else if (groups.some((g) => g[0] === target)) { open = target; draw(); }
 })();

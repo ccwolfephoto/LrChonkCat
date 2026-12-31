@@ -142,6 +142,16 @@ A RocksDB database, keyed by 32-digit digests that the develop settings, history
 | Masks | `MaskDigest`, `pm_patch_mask` | 1% |
 | Other | remaining fields | under 1% |
 
+How it is counted:
+
+- The analyzer reads the entries before the catalog, so an edit made during a run cannot make an entry look unreferenced.
+- An entry has one kind, taken from the field names that refer to it, in the order of the table above.
+- An entry counts in one folder: that of the first photo (lowest id) that refers to it. Unreferenced entries go under "Unknown folder".
+- Recoverable means referred to by no current settings, snapshot, before-settings or newest history step. That is the estimate for Clear All History Steps Except Last; the Develop choice is not estimated.
+- Root folders whose names differ at most in case are shown by their full paths.
+
+On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory, and 432 MB of AI data was estimated recoverable.
+
 | Level | Shows | Result |
 |---|---|---|
 | 1 | Total size and entry count | Go |

@@ -5,6 +5,7 @@
 # (rustup target add aarch64-apple-darwin x86_64-apple-darwin).
 set -eu
 cd "$(dirname "$0")/.."
+. scripts/rust-env.sh
 
 out=plugin/LrChonkCat.lrplugin/bin/macos
 export MACOSX_DEPLOYMENT_TARGET=11.0
