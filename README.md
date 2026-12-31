@@ -13,7 +13,6 @@ To try it, follow the [install guide](packaging/INSTALL.md) with a zip from [Rel
 - **The whole footprint:** AI data, the catalog file, previews, smart previews and backups, ranked by what you can recover.
 - **Folder summaries** over your Lightroom folder tree. Folders are the finest level of detail.
 - **An advanced view** with per-table and per-index SQLite statistics and the SQL behind them.
-- **Later:** collections and a folder picker, to act on what the report finds.
 
 ## How it will work
 
@@ -28,7 +27,7 @@ The analyzer works on a temporary copy of the catalog by default. An optional li
 ## Safety and privacy
 
 - The analyzer never writes to your catalog or the files beside it.
-- Nothing is deleted or optimized for you.
+- It is read-only: nothing is changed, deleted or optimized for you. You act on the report in Lightroom.
 - No network access.
 - Reports contain folder names and paths. Check them before sharing.
 
@@ -52,11 +51,10 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 | 4 | Spike: previews and other assumptions |
 | 5 | AI data breakdown |
 | 6 | Previews breakdown |
-| 7 | Catalog and history by folder |
-| 8 | Collections |
-| 9 | Folder picker |
-| 10 | Windows support |
-| 11 | macOS signing and notarization |
+| 7 | UI tweaks |
+| 8 | Purgeable history |
+| 9 | Windows support |
+| 10 | macOS signing and notarization |
 
 ## Documentation
 

@@ -57,7 +57,7 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [x] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
 - [x] Report: overview pie by group and type, and the advanced table view with its SQL.
 - [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
-- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 12.
+- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 10.
 - [x] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
@@ -161,33 +161,18 @@ Exit: every finding has steps and consequences; no consequence text is left amon
 
 Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
 
-## Phase 8: catalog and history by folder
+## Phase 8: purgeable history
 
-- [ ] Folder-level findings with advice, `findings.csv`, `folders.csv`.
-- [ ] Edit history page, with recoverable space and size per photo.
-- [ ] Folder rollup with drill-down and drill-up.
-- [ ] Redacted mode.
+Shows how much edit history can be purged and in which folders, so the user can decide whether cleaning is worth it and where. The user purges in LrC; the tool only reports.
 
-Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; spot checks against LrC agree; completes on a 20,000-image test catalog within target.
+- [ ] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
+- [ ] "📁 History by Folder" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
+- [ ] The develop history finding gets the estimates, steps, consequences and gravity.
+- [ ] `--redact` covers the new page.
 
-## Phase 9: collections
+Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; the estimates match what LrC removes on the scratch catalog; completes on a 20,000-image test catalog within target.
 
-- [ ] Results dialog listing finding categories.
-- [ ] CSV parser; chunked collection creation from the largest N folders per finding.
-- [ ] Check that catalog folder paths work with `getFolderByPath`.
-
-Exit: a collection holds the photos of the chosen folders.
-
-## Phase 10: folder picker
-
-Lets the user choose which folders to collect, such as one shoot, instead of only the largest N.
-
-- [ ] Folder picker in the results dialog, with an option to include subfolders.
-- [ ] Show each folder's photo count and size for the chosen finding, from `folders.csv`.
-
-Exit: the collection holds exactly the chosen folders' photos; the picker stays responsive on a 20,000-image test catalog.
-
-## Phase 11: Windows support
+## Phase 9: Windows support
 
 Until this phase, only macOS is supported. Code in earlier phases avoids macOS-only assumptions, such as path separators and shell quoting, where that costs little.
 
@@ -198,7 +183,6 @@ Possible there without LrC, and at any earlier time: build the program, confirm 
 - [ ] Plugin launch check and running the analyzer from LrC, with spaces and non-ASCII paths.
 - [ ] Snapshot and live reads of an open catalog, given that SQLite's locks are mandatory on Windows.
 - [ ] Build the x64 binary in CI (MSVC) and confirm `dbstat` works.
-- [ ] Check catalog folder paths with `getFolderByPath`, and collection creation.
 - [ ] Windows install notes; decide on signing.
 
 Exit: the earlier phases' exit criteria are met on Windows.
@@ -211,7 +195,7 @@ Exit: the earlier phases' exit criteria are met on Windows.
 - WAL fixture with uncheckpointed data: snapshot mode sees it, live mode reports it as pending.
 - Manual LrC checklist per supported platform, including paths with spaces and non-ASCII characters.
 
-## Phase 12: signing and notarization
+## Phase 10: signing and notarization
 
 Postponed: a Developer ID Application certificate cannot be created because of a misconfiguration of the Apple developer account. Until then, users allow the analyzer by hand.
 
