@@ -40,26 +40,28 @@ Releasing is continuous: any build of `main` may be released, at any time the us
 - [x] CI that builds the plugin zip with a version number and runs the tests, including `scripts/check.sh`.
 - [x] License notices and install guide in the zip, updated as features land.
 
-- [ ] Publish a GitHub Release from a version tag.
+- [x] Publish a GitHub Release from a version tag.
 
 Exit: CI produces a zip that installs through the Plug-in Manager.
 
-Exit met on macOS with LrC 16.1. The release job has not run yet; the first tag tests it.
+Exit met on macOS with LrC 16.1. `v0.1.0` was published from its tag.
 
 ## Phase 3: footprint report
 
 A thin version from end to end: the plugin starts the analyzer, which measures the whole footprint and opens a report.
 
-- [ ] Rust workspace (`analyzer/core`, `analyzer/cli`) and a short Rust primer for the user.
+- [x] Rust workspace (`analyzer/core`, `analyzer/cli`) and a short Rust primer for the user.
 - [ ] Toolchain with both macOS targets (`rustup`; the Homebrew Rust on the development Mac has only Apple silicon).
 - [ ] Run a trivial program from the plugin with `LrTasks.execute`, using paths with spaces and non-ASCII characters.
 - [ ] Snapshot and live modes, with the safety rules (S1, S3). Check APFS cloning, including a catalog on an external drive.
-- [ ] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
-- [ ] Report: overview pie by group and type, and the advanced table view with its SQL.
-- [ ] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
-- [ ] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
+- [x] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
+- [x] Report: overview pie by group and type, and the advanced table view with its SQL.
+- [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
+- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
 - [ ] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [ ] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
+
+Status: built and checked outside LrC ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and opens the report. Still to do: paths with spaces and non-ASCII characters in LrC, a catalog on an external drive, Safari and Edge, a fresh Mac, and the universal build in CI. CI installs both targets; the development Mac still has only Apple silicon.
 
 Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; a browser-downloaded zip runs on a fresh Mac by following the install guide.
 

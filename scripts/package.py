@@ -3,10 +3,14 @@
 
 Usage: scripts/package.py [--tag vX.Y.Z] [--out DIR]
 
+Run scripts/build-analyzer.sh first: the zip includes the analyzer if it is in
+the plugin folder, and a release requires it.
+
 With --tag the zip is a release with that version. Without it, the version is
 that of the latest release tag (0.0.0 if none) and the build is the commit.
 """
 import argparse
+import json
 import pathlib
 import re
 import subprocess
@@ -15,6 +19,8 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugin" / "LrChonkCat.lrplugin"
+BINARY = PLUGIN / "bin" / "macos" / "chonkcat"
+CHARTS = ROOT / "analyzer" / "core" / "report" / "vendor"
 TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 VERSION_LINE = re.compile(r"^(\s*VERSION = ).*$", re.MULTILINE)
 
@@ -50,6 +56,31 @@ def stamp(info_lua, version):
     return stamped
 
 
+def third_party_notices():
+    """Licenses of everything compiled into the analyzer."""
+    metadata = json.loads(subprocess.run(
+        ["cargo", "metadata", "--locked", "--format-version", "1",
+         "--filter-platform", "aarch64-apple-darwin",
+         "--manifest-path", str(ROOT / "analyzer" / "Cargo.toml")],
+        check=True, capture_output=True, text=True).stdout)
+    used = {node["id"] for node in metadata["resolve"]["nodes"]}
+    sections = ["Third-party software in the LrChonkCat analyzer.\n\n"
+                "SQLite, compiled into the analyzer, is in the public domain.\n"]
+
+    def section(title, folder):
+        files = sorted(f for pattern in ("LICENSE*", "COPYING*", "NOTICE*")
+                       for f in folder.glob(pattern) if f.is_file())
+        texts = [f"--- {f.name} ---\n{f.read_text(encoding='utf-8')}" for f in files]
+        sections.append("\n".join([f"{'=' * 70}\n{title}\n", *texts]))
+
+    section("Apache ECharts (Apache-2.0), in the report", CHARTS)
+    for crate in sorted(metadata["packages"], key=lambda p: p["name"]):
+        if crate["id"] in used and crate["source"]:
+            section(f"{crate['name']} {crate['version']} ({crate['license']})",
+                    pathlib.Path(crate["manifest_path"]).parent)
+    return "\n".join(sections)
+
+
 def build_zip(version, out_dir):
     major, minor, revision, build = version
     name = f"LrChonkCat-{major}.{minor}.{revision}" + (f"-{build}" if build else "")
@@ -70,6 +101,11 @@ def build_zip(version, out_dir):
         archive.write(ROOT / "LICENSE", f"{name}/{PLUGIN.name}/LICENSE")
         archive.write(ROOT / "LICENSE", f"{name}/LICENSE")
         archive.write(ROOT / "packaging" / "INSTALL.md", f"{name}/INSTALL.md")
+        if BINARY.is_file():
+            notices = third_party_notices()
+            for entry in (f"{name}/{PLUGIN.name}/THIRD-PARTY-NOTICES.txt",
+                          f"{name}/THIRD-PARTY-NOTICES.txt"):
+                archive.writestr(entry, notices, zipfile.ZIP_DEFLATED)
     return target
 
 
@@ -78,6 +114,10 @@ def main():
     parser.add_argument("--tag", help="release tag, vX.Y.Z")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "dist")
     args = parser.parse_args()
+    if not BINARY.is_file():
+        if args.tag:
+            sys.exit("package: a release needs the analyzer; run scripts/build-analyzer.sh --universal")
+        print("package: the analyzer is not built, so the zip will not include it", file=sys.stderr)
     try:
         print(build_zip(version_for(args.tag), args.out))
     except ValueError as error:

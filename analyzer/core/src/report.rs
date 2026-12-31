@@ -1,0 +1,311 @@
+//! Turns the measurements into findings and writes the result files.
+use crate::db::{self, Database};
+use crate::disk::Disk;
+use crate::run_dir::{RunDir, FORMAT_VERSION};
+use crate::{Error, Mode, Options};
+use serde::Serialize;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const TEMPLATE: &str = include_str!("../report/template.html");
+const SCRIPT: &str = include_str!("../report/report.js");
+const CHARTS: &str = include_str!("../report/vendor/echarts.min.js");
+
+#[derive(Serialize)]
+struct Finding {
+    finding_id: &'static str,
+    kind: &'static str,
+    title: &'static str,
+    folder_count: u64,
+    photo_count: u64,
+    bytes: u64,
+    reclaimable_bytes: Option<u64>,
+    confidence: &'static str,
+    advice: &'static str,
+}
+
+#[derive(Serialize)]
+struct Report<'a> {
+    format_version: u32,
+    generated_at: u64,
+    mode: &'static str,
+    unstable: bool,
+    catalog_path: String,
+    catalog_bytes: u64,
+    catalog_modified: u64,
+    wal_bytes: u64,
+    backups_path: String,
+    total_bytes: u64,
+    notes: Vec<String>,
+    findings: Vec<Finding>,
+    database: &'a Database,
+    sql: [(&'static str, &'static str); 4],
+}
+
+fn finding(
+    finding_id: &'static str,
+    kind: &'static str,
+    title: &'static str,
+    bytes: u64,
+    advice: &'static str,
+) -> Finding {
+    // Sizes are measured, so confidence is high unless there is an estimate to doubt.
+    Finding {
+        finding_id,
+        kind,
+        title,
+        folder_count: 0,
+        photo_count: 0,
+        bytes,
+        reclaimable_bytes: None,
+        confidence: "high",
+        advice,
+    }
+}
+
+const CATALOG_TYPES: [(&str, &str, &str); 11] = [
+    ("develop_history", "Develop history", "Clearing history steps (Lightroom 16.0 or later) and then Optimize Catalog recovers part of this. It cannot be undone, so back up first."),
+    ("xmp", "XMP metadata copies", "A normal cost of each photo."),
+    ("develop_settings", "Develop settings", "A normal cost of each photo."),
+    ("before_settings", "Before settings", "No remedy is known."),
+    ("snapshots", "Develop snapshots", "Delete snapshots you do not use."),
+    ("faces", "Face data", "Part of People view."),
+    ("keywords", "Keywords", "Remove unused keywords."),
+    ("plugin_data", "Plug-in data", "Stored by plug-ins. Remove ones you no longer use."),
+    ("publish", "Publish services", "Remove publish services you no longer use."),
+    ("records", "Photo records and other tables", "Needed by the catalog."),
+    ("indexes", "Indexes", "Needed by the catalog."),
+];
+
+fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
+    let mut all = Vec::new();
+    let mut accounted = 0;
+    for (id, title, advice) in CATALOG_TYPES {
+        let bytes: u64 = database
+            .tables
+            .iter()
+            .filter(|t| t.category == id)
+            .map(|t| t.total_bytes as u64)
+            .sum();
+        accounted += bytes;
+        all.push(finding(id, "catalog", title, bytes, advice));
+    }
+
+    let page_size = database.page_size as u64;
+    let free = database.freelist_count as u64 * page_size;
+    let mut free_pages = finding(
+        "free_pages",
+        "catalog",
+        "Free pages",
+        free,
+        "Run Optimize Catalog.",
+    );
+    free_pages.reclaimable_bytes = Some(free);
+    all.push(free_pages);
+    accounted += free;
+
+    all.push(finding(
+        "unclassified",
+        "catalog",
+        "Unclassified",
+        disk.lrcat.saturating_sub(accounted),
+        "Database overhead not attributed to any table.",
+    ));
+    // Pages not yet written to the catalog file are counted in their tables above,
+    // so take them off the WAL to keep the total equal to what is on disk.
+    let in_wal = (database.page_count as u64 * page_size).saturating_sub(disk.lrcat);
+    all.push(finding(
+        "wal",
+        "wal",
+        "Write-ahead log",
+        disk.wal.saturating_sub(in_wal),
+        "Quit Lightroom normally.",
+    ));
+    all.push(finding(
+        "ai_data",
+        "ai_data",
+        "AI data (Denoise, Remove, masks)",
+        disk.ai_data,
+        "Delete AI edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom.",
+    ));
+    all.push(finding(
+        "previews",
+        "previews",
+        "Previews",
+        disk.previews,
+        "Discard 1:1 previews, or lower preview size or quality.",
+    ));
+    all.push(finding(
+        "smart_previews",
+        "smart_previews",
+        "Smart previews",
+        disk.smart_previews,
+        "Discard them where the original photos are online.",
+    ));
+    all.push(finding(
+        "helper",
+        "other",
+        "Helper data",
+        disk.helper,
+        "Managed by Lightroom.",
+    ));
+    all.push(finding(
+        "sync",
+        "other",
+        "Sync data",
+        disk.sync,
+        "Managed by Lightroom.",
+    ));
+    let mut backups = finding(
+        "backups",
+        "backups",
+        "Catalog backups",
+        disk.backups,
+        "Delete old backups. The estimate keeps the newest one.",
+    );
+    backups.reclaimable_bytes = Some(disk.old_backups);
+    backups.confidence = "medium";
+    all.push(backups);
+
+    all.retain(|f| f.bytes > 0);
+    // Most recoverable first, then largest.
+    all.sort_by_key(|f| std::cmp::Reverse((f.reclaimable_bytes.unwrap_or(0), f.bytes)));
+    all
+}
+
+pub fn write(
+    options: &Options,
+    catalog: &Path,
+    database: &Database,
+    disk: &Disk,
+    unstable: bool,
+    run_dir: &RunDir,
+) -> Result<(), Error> {
+    let findings = findings(database, disk);
+    let mut notes = Vec::new();
+    if options.mode == Mode::Live {
+        notes.push(
+            "Live mode reads the catalog file only. Recent imports and edits still in the \
+             write-ahead log are not in the table sizes."
+                .to_string(),
+        );
+    }
+    if unstable {
+        notes.push("The catalog changed during every attempt, so numbers may be wrong. Run again when Lightroom is idle, or use snapshot mode.".into());
+    }
+    if !database.recognized {
+        notes.push("This does not look like a catalog whose layout is known. Table sizes are shown as they are.".into());
+    }
+    if database.verified == Some(false) {
+        notes.push("The integrity check could not run on this catalog.".into());
+    }
+    if disk.unreadable > 0 {
+        notes.push(format!(
+            "{} files or folders could not be read, so some sizes are low.",
+            disk.unreadable
+        ));
+    }
+
+    let path = |p: &Path, stand_in: &str| {
+        if options.redact {
+            stand_in.to_string()
+        } else {
+            p.display().to_string()
+        }
+    };
+    let report = Report {
+        format_version: FORMAT_VERSION,
+        generated_at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+        mode: match options.mode {
+            Mode::Snapshot => "snapshot",
+            Mode::Live => "live",
+        },
+        unstable,
+        catalog_path: path(catalog, "(redacted).lrcat"),
+        catalog_bytes: disk.lrcat,
+        catalog_modified: disk.lrcat_modified,
+        wal_bytes: disk.wal,
+        backups_path: path(&disk.backups_dir, "(redacted)"),
+        total_bytes: findings.iter().map(|f| f.bytes).sum(),
+        notes,
+        findings,
+        database,
+        sql: [
+            ("Sizes", db::SQL_DBSTAT),
+            ("Table of each index", db::SQL_TABLES),
+            ("Rows", db::SQL_ROWS),
+            ("Pages", db::SQL_PRAGMAS),
+        ],
+    };
+
+    write_findings(&report.findings, &run_dir.file("findings.csv"))?;
+    write_tables(&report, &run_dir.file("tables.csv"))?;
+    let json = serde_json::to_string(&report)?;
+    std::fs::write(run_dir.file("report.json"), &json)?;
+    std::fs::write(run_dir.file("report.html"), html(&json))?;
+    Ok(())
+}
+
+fn csv_writer(path: &Path) -> Result<csv::Writer<std::fs::File>, Error> {
+    Ok(csv::WriterBuilder::new()
+        .terminator(csv::Terminator::CRLF)
+        .from_path(path)?)
+}
+
+fn write_findings(findings: &[Finding], path: &Path) -> Result<(), Error> {
+    let mut out = csv_writer(path)?;
+    for finding in findings {
+        out.serialize(finding)?;
+    }
+    out.flush()?;
+    Ok(())
+}
+
+fn write_tables(report: &Report, path: &Path) -> Result<(), Error> {
+    let mut out = csv_writer(path)?;
+    out.write_record([
+        "name",
+        "type",
+        "table_name",
+        "category",
+        "rows",
+        "pages",
+        "total_bytes",
+        "payload_bytes",
+        "unused_bytes",
+        "avg_row_bytes",
+        "pct_of_file",
+    ])?;
+    let file_bytes = (report.database.page_count * report.database.page_size).max(1);
+    for t in &report.database.tables {
+        let average = t.rows.filter(|&n| n > 0).map(|n| t.total_bytes / n);
+        let text = |n: Option<i64>| n.map(|n| n.to_string()).unwrap_or_default();
+        out.write_record([
+            &t.name,
+            &t.kind,
+            &t.table_name,
+            t.category,
+            &text(t.rows),
+            &t.pages.to_string(),
+            &t.total_bytes.to_string(),
+            &t.payload_bytes.to_string(),
+            &t.unused_bytes.to_string(),
+            &text(average),
+            &format!("{:.2}", t.total_bytes as f64 * 100.0 / file_bytes as f64),
+        ])?;
+    }
+    out.flush()?;
+    Ok(())
+}
+
+/// One self-contained page. `<` is escaped so no data can end the script element.
+fn html(json: &str) -> String {
+    let data = json.replace('<', "\\u003c");
+    // Data goes in last, so nothing in it can be mistaken for a placeholder.
+    TEMPLATE
+        .replacen("/*CHARTS*/", CHARTS, 1)
+        .replacen("/*SCRIPT*/", SCRIPT, 1)
+        .replacen("/*DATA*/", &data, 1)
+}

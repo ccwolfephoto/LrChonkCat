@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,9 +19,13 @@ jobs:
           # Stamp the branch's commit, not the temporary merge commit of a pull request
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y luajit lua-check
+        run: |
+          brew install luajit luacheck
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Lint and test
         run: ./scripts/check.sh
+      - name: Build the universal analyzer
+        run: ./scripts/build-analyzer.sh --universal
       - name: Package
         id: package
         run: echo "zip=$(./scripts/package.py)" >> "$GITHUB_OUTPUT"
@@ -34,7 +38,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:
@@ -43,6 +47,10 @@ jobs:
           fetch-depth: 0
       - name: Check that the tag is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Build the universal analyzer
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          ./scripts/build-analyzer.sh --universal
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

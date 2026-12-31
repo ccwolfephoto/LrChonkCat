@@ -2,9 +2,9 @@
 
 A disk space analyzer for Adobe Lightroom Classic. It aims to show where Lightroom's disk space goes, how much of it you can get back, and which folders are responsible.
 
-> **Status: early development.** The plugin only shows a launch-check dialog; it does not analyze anything yet. Everything below describes what is planned.
+> **Status: early development.** On macOS the plugin reports the disk space used by the catalog, its tables and the folders beside it. It does not yet estimate what you can recover from history, AI data or previews, or break anything down by folder. Some of what follows is still planned.
 
-To try the launch check, follow the [install guide](packaging/INSTALL.md) with a zip from [Releases](https://github.com/ccwolfephoto/LrChonkCat/releases), or add `plugin/LrChonkCat.lrplugin` from a clone of this repository.
+To try it, follow the [install guide](packaging/INSTALL.md) with a zip from [Releases](https://github.com/ccwolfephoto/LrChonkCat/releases), or add `plugin/LrChonkCat.lrplugin` from a clone of this repository.
 
 ## Planned features
 
@@ -56,6 +56,7 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 | 8 | Collections |
 | 9 | Folder picker |
 | 10 | Windows support |
+| 11 | macOS signing and notarization |
 
 ## Documentation
 
@@ -66,11 +67,12 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 
 ## Development
 
-To lint and test the plugin outside Lightroom, and to build a zip in `dist/`:
+To test everything outside Lightroom, and to build the analyzer and a zip in `dist/`:
 
 ```sh
 brew install luajit luacheck
 ./scripts/check.sh
+./scripts/build-analyzer.sh
 ./scripts/package.py
 ```
 
@@ -81,7 +83,7 @@ git tag v0.1.0 origin/main
 git push origin v0.1.0
 ```
 
-The analyzer will need a Rust toolchain. The Lightroom Classic SDK is not included in this repository; download it from the [Adobe Developer Console](https://developer.adobe.com/console/servicesandapis) and unzip it under `context/reference-repos/`, which Git ignores.
+The analyzer needs a Rust toolchain; see [analyzer/README.md](analyzer/README.md). The Lightroom Classic SDK is not included in this repository; download it from the [Adobe Developer Console](https://developer.adobe.com/console/servicesandapis) and unzip it under `context/reference-repos/`, which Git ignores.
 
 ## Author
 

@@ -35,7 +35,7 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 | Database access | External program | Lua in LrC: the SDK gives no database access |
 | Language | Rust | Go: easier to learn, but `dbstat` support needs checking and a later Tauri window fits less well. Python: needs an interpreter, especially on Windows. |
 | UI | Static HTML report | Tauri: more build and packaging work, plus a channel back to the plugin. LrView: poor graphics. |
-| Charts | Vendored ECharts (proposed), inlined | CDN: breaks offline use and P1 |
+| Charts | Vendored ECharts 6.1.0, inlined | CDN: breaks offline use and P1 |
 | Plugin data format | CSV | JSON: the SDK has no documented parser. Generated Lua: means evaluating output. |
 
 ## 3. Flow

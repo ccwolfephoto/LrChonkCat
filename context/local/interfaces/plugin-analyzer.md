@@ -12,7 +12,7 @@ chonkcat analyze --catalog <path.lrcat> --out <run-dir>
                  [--verify]                run quick_check (slow)
 ```
 
-`<run-dir>` is a new folder for each run, outside the catalog folder.
+`<run-dir>` is a new or empty folder for each run, outside the catalog folder. It may already hold `cancel`.
 
 ## Exit codes
 
@@ -39,7 +39,7 @@ The plugin treats a missing `status.txt` as `internal`.
 | `progress.txt` | plugin | One line: `<percent> <phase>`. Replaced atomically. |
 | `cancel` | analyzer | Created by the plugin to request a stop |
 | `findings.csv` | user; plugin from Phase 8 | One row per finding category |
-| `folders.csv` | user; plugin from Phase 8 | One row per finding and folder |
+| `folders.csv` | user; plugin from Phase 8 | One row per finding and folder. Written from Phase 7. |
 | `tables.csv` | user | Per-table and per-index statistics |
 | `report.html` | user | The report: aggregates by type and folder |
 | `report.json` | tools | The report data, including `format_version` |
