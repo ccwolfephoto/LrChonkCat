@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # package.py reads the release tags
+          # Stamp the branch's commit, not the temporary merge commit of a pull request
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y luajit lua-check
       - name: Lint and test
