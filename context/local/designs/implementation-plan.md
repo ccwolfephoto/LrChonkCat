@@ -99,21 +99,32 @@ Exit: parts add up to the folder sizes, with any remainder shown; spot checks ag
 
 Exit met: parts add up on the test and scratch catalogs, and the levels counted as 1:1 are the ones LrC removed when discarding them on the scratch catalog.
 
-## Phase 7: UI tweaks
+## Phase 7: purgeable history
 
-Small changes to the plugin dialog and report.
+Shows how much edit history can be purged and in which folders, so the user can decide whether cleaning is worth it and where. The user purges in LrC; the tool only reports.
+
+- [ ] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
+- [ ] "History" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
+- [ ] The develop history finding gets the estimates and its advice.
+- [ ] `--redact` covers the new page.
+
+Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; the estimates match what LrC removes on the scratch catalog; completes on a 20,000-image test catalog within target.
+
+## Phase 8: UI tweaks
+
+Changes to the plugin dialog and report, made once all the data is collected, so they cover the history page too.
 
 ### Choose what to analyze
 
-The plugin dialog has two checkboxes, for the AI data and previews breakdowns. Both are checked the first time, and the choice is remembered.
+The plugin dialog has three checkboxes, for the AI data, previews and history breakdowns. All are checked the first time, and the choice is remembered.
 
-- [ ] Analyzer: `--skip-ai-data` and `--skip-previews`, which leave out reading `.lrcat-data` and the preview folders' contents.
-- [ ] Plugin: the two checkboxes, stored in `LrPrefs` and passed to the analyzer.
+- [ ] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
+- [ ] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
 - [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the recoverable total leaves it out.
 
-Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too.
+Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
 
-Exit: in all four combinations, run from LrC, the footprint totals agree; a skipped breakdown has no tab; its store or database is not opened or copied.
+Exit: in all eight combinations, run from LrC, the footprint totals agree; a skipped breakdown has no tab; its store or database is not opened or copied, and skipped history queries do not run.
 
 ### Say "purgeable"
 
@@ -151,26 +162,14 @@ Exit: every finding has steps and consequences; no consequence text is left amon
 ### Tabs
 
 ```
-📊 Overview | 📋 Findings | 📁 AI Data by Folder | 📁 Previews by Folder | 🗃️ Database Details
+📊 Overview | 📋 Findings | 📁 AI Data | 📁 Previews | 📁 History | 🗃️ Database Details
 ```
 
 - [ ] Rename the tabs and add the icons, hidden from screen readers.
 - [ ] Move the findings table to its own Findings tab. Overview keeps the three largest findings, with a link to the rest.
 - [ ] Use the new names in the README and install guide.
-- [ ] Phase 8's edit history page follows the same pattern: "📁 History by Folder".
 
 Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
-
-## Phase 8: purgeable history
-
-Shows how much edit history can be purged and in which folders, so the user can decide whether cleaning is worth it and where. The user purges in LrC; the tool only reports.
-
-- [ ] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
-- [ ] "📁 History by Folder" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
-- [ ] The develop history finding gets the estimates, steps, consequences and gravity.
-- [ ] `--redact` covers the new page.
-
-Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; the estimates match what LrC removes on the scratch catalog; completes on a 20,000-image test catalog within target.
 
 ## Phase 9: Windows support
 

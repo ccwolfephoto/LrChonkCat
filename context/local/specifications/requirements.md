@@ -23,7 +23,7 @@ The folder is the finest level of detail. Per-photo findings and lists are exclu
 | G9 | Previews and smart previews have their own page and are never counted as catalog bloat. |
 | G10 | Database Details view with per-table and per-index SQLite statistics and the SQL behind them. |
 | G11 | Choice of snapshot analysis (default) or live read-only analysis. |
-| G12 | The plugin dialog lets the user leave out the AI data breakdown or the previews breakdown. Both are included by default. Totals are complete either way. |
+| G12 | The plugin dialog lets the user leave out the AI data, previews or history breakdown. All are included by default. Totals are complete either way. |
 
 ## Scale
 

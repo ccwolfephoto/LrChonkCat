@@ -41,7 +41,7 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 ## 3. Flow
 
 1. The user picks Library > Plug-in Extras > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
-2. A dialog offers snapshot or live mode, remembered in `LrPrefs`. From Phase 7 it also has checkboxes for the AI data and previews breakdowns, checked the first time and remembered. A skipped breakdown keeps its size in the footprint.
+2. A dialog offers snapshot or live mode, remembered in `LrPrefs`. From Phase 8 it also has checkboxes for the AI data, previews and history breakdowns, checked the first time and remembered. A skipped breakdown keeps its size in the footprint.
 3. The plugin runs the analyzer with `LrTasks.execute` in an async task and shows progress from `progress.txt`.
 4. The plugin opens `report.html`.
 
@@ -198,7 +198,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 
 ## 11. Report
 
-One self-contained HTML file with data, CSS and chart library inlined. From Phase 7 the tabs are Overview, Findings, AI Data by Folder, Previews by Folder and Database Details; Overview keeps only the three largest findings.
+One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the three largest findings.
 
 1. **Overview:** pie of the total footprint by group, estimated recoverable size, findings ranked by recoverable size.
 2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.

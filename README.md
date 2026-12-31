@@ -51,8 +51,8 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 | 4 | Spike: previews and other assumptions |
 | 5 | AI data breakdown |
 | 6 | Previews breakdown |
-| 7 | UI tweaks |
-| 8 | Purgeable history |
+| 7 | Purgeable history |
+| 8 | UI tweaks |
 | 9 | Windows support |
 | 10 | macOS signing and notarization |
 
