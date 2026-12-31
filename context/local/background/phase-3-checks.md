@@ -26,4 +26,4 @@ A newly added Lua file gave "Could not load toolkit script" until LrC was restar
 
 ## Downloaded zip
 
-The CI-built universal zip (`0.1.0-5fde139`), downloaded in a browser and run from LrC: macOS refused to run `chonkcat` ("Apple could not verify…"). **Open Anyway** appeared under Privacy & Security, followed by a second confirmation and authentication, after which the report opened. The install guide now says so. The Terminal command was not needed and has not been tried.
+The CI-built universal zip (`0.1.0-5fde139`), downloaded in a browser and run from LrC: macOS refused to run `chonkcat` ("Apple could not verify…"). **Open Anyway** appeared under Privacy & Security, followed by a second confirmation and authentication, after which the report opened. Later runs needed none of these steps. The install guide now says so. The Terminal command was not needed and has not been tried.

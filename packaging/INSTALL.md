@@ -25,6 +25,8 @@ The analyzer is not signed with an Apple Developer ID or notarized, so macOS may
 4. Confirm when asked again, then authenticate with your password or Touch ID.
 5. Run **Analyze Catalog Size** again.
 
+You only do this once: later runs need none of these steps. A new version of the plugin is likely to need it again.
+
 **If there is no Open Anyway button**, remove the download mark from the plugin folder. In Terminal, type the following with a space at the end, drag `LrChonkCat.lrplugin` onto the window, and press Return:
 
 ```sh
