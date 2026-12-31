@@ -171,6 +171,23 @@ Exit: every finding has steps and consequences; no consequence text is left amon
 
 Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
 
+### README
+
+A rewrite for someone who has never seen the tool, ready for release. Done last in the phase, so that it shows the finished report.
+
+- [ ] What the tool does and why to use it; that it is read-only; how to install and run it; how to read each tab; what purging costs; supported versions and known limits. Development notes go after all of that.
+- [ ] Install steps in full, in the README itself:
+  - download the plugin zip from the GitHub Releases page;
+  - unzip it and keep the folder somewhere permanent, since LrC runs the plugin from there;
+  - add it in LrC's Plug-in Manager and run it from the Library menu;
+  - say that the analyzer is unsigned (not notarized by Apple), so macOS blocks it the first time, and give the security exception: **Open Anyway** in System Settings > Privacy & Security, then confirm and authenticate. Include the Terminal fallback for when that button is missing, and warn to allow only a zip from the Releases page.
+- [ ] Keep these steps in agreement with the [install guide](../../../packaging/INSTALL.md), which ships in the zip.
+- [ ] Replace the early-development status and planned features with what the tool does.
+- [ ] Screenshots of the plugin dialog and the report, taken from the test catalog, with `--redact` for report pages. No photos appear in them.
+- [ ] The user approves every screenshot before it is committed, and again if it is retaken. Drafts stay in `var/`, which Git ignores. The repository is public, so a pushed image is hard to withdraw.
+
+Exit: a new user can install and run the tool from the README and the install guide alone; every committed screenshot has the user's approval.
+
 ## Phase 9: Windows support
 
 Until this phase, only macOS is supported. Code in earlier phases avoids macOS-only assumptions, such as path separators and shell quoting, where that costs little.
@@ -201,6 +218,6 @@ Postponed: a Developer ID Application certificate cannot be created because of a
 Needs from the user: the account fixed, and the certificate and notarization credentials added to GitHub as secrets.
 
 - [ ] Sign with Developer ID and notarize the macOS binary in CI.
-- [ ] Remove the Open Anyway steps from the install guide.
+- [ ] Remove the unsigned notice and Open Anyway steps from the install guide and README.
 
 Exit: a browser-downloaded zip runs with no security override.

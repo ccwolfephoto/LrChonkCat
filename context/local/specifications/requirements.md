@@ -47,7 +47,7 @@ Reference case, from the test catalog: about 320,000 images, a 4.7 GB `.lrcat` a
 
 - P1. No network access.
 - P2. Reports contain file paths and folder names. A redacted mode replaces them, for sharing.
-- P3. No real catalog or photo data is committed to the repository.
+- P3. No real catalog or photo data is committed to the repository. The one exception is documentation screenshots that the user has approved one by one.
 
 ## Non-goals
 
