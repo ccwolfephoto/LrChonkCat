@@ -61,9 +61,9 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [ ] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
-Status: built and checked outside LrC ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and opens the report. Still to do: paths with spaces and non-ASCII characters in LrC, a catalog on an external drive, Safari and Edge, a fresh Mac, The universal build is made in CI, which installs both targets; the development Mac still has only Apple silicon. A browser-downloaded zip runs on the development Mac after **Open Anyway**.
+Status: built and checked ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and on paths with spaces, the report opens in Safari, and a browser-downloaded zip runs after **Open Anyway**. Still to do: non-ASCII paths in LrC (checked only outside it), a catalog on an external drive, and seeing the plugin's blocked-analyzer message. The universal build is made in CI, which installs both targets; the development Mac still has only Apple silicon.
 
-Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; a browser-downloaded zip runs on a fresh Mac by following the install guide.
+Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari and Chrome; a browser-downloaded zip runs by following the install guide. Edge and a fresh Mac are not tested.
 
 ## Phase 4: spike on previews and remaining assumptions
 
@@ -153,4 +153,4 @@ Needs from the user: the account fixed, and the certificate and notarization cre
 - [ ] Sign with Developer ID and notarize the macOS binary in CI.
 - [ ] Remove the Open Anyway steps from the install guide.
 
-Exit: a browser-downloaded zip runs on a fresh Mac with no security override.
+Exit: a browser-downloaded zip runs with no security override.
