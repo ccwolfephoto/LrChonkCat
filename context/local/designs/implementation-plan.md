@@ -57,9 +57,11 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [ ] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
 - [ ] Report: overview pie by group and type, and the advanced table view with its SQL.
 - [ ] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
-- [ ] CI builds of the macOS binary (universal), with Developer ID signing and notarization.
+- [ ] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
+- [ ] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
+- [ ] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
-Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; the packaged binary runs on a fresh Mac.
+Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; a browser-downloaded zip runs on a fresh Mac by following the install guide.
 
 ## Phase 4: spike on previews and remaining assumptions
 
@@ -139,3 +141,14 @@ Exit: the earlier phases' exit criteria are met on Windows.
 - Read-only check, both modes, LrC closed: the catalog is byte-identical afterwards and no files appeared beside it.
 - WAL fixture with uncheckpointed data: snapshot mode sees it, live mode reports it as pending.
 - Manual LrC checklist per supported platform, including paths with spaces and non-ASCII characters.
+
+## Phase 11: signing and notarization
+
+Postponed: a Developer ID Application certificate cannot be created because of a misconfiguration of the Apple developer account. Until then, users allow the analyzer by hand.
+
+Needs from the user: the account fixed, and the certificate and notarization credentials added to GitHub as secrets.
+
+- [ ] Sign with Developer ID and notarize the macOS binary in CI.
+- [ ] Remove the Open Anyway steps from the install guide.
+
+Exit: a browser-downloaded zip runs on a fresh Mac with no security override.
