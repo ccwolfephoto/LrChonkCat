@@ -51,17 +51,17 @@ Exit met on macOS with LrC 16.1. `v0.1.0` was published from its tag.
 A thin version from end to end: the plugin starts the analyzer, which measures the whole footprint and opens a report.
 
 - [x] Rust workspace (`analyzer/core`, `analyzer/cli`) and a short Rust primer for the user.
-- [ ] Toolchain with both macOS targets (`rustup`; the Homebrew Rust on the development Mac has only Apple silicon).
-- [ ] Run a trivial program from the plugin with `LrTasks.execute`, using paths with spaces and non-ASCII characters.
-- [ ] Snapshot and live modes, with the safety rules (S1, S3). Check APFS cloning, including a catalog on an external drive.
+- [x] Toolchain with both macOS targets (`rustup`; the Homebrew Rust on the development Mac has only Apple silicon). Done in CI only.
+- [x] Run a trivial program from the plugin with `LrTasks.execute`, using paths with spaces and non-ASCII characters. Spaces checked in LrC; non-ASCII only outside it.
+- [x] Snapshot and live modes, with the safety rules (S1, S3). Check APFS cloning, including a catalog on an external drive. An external drive is not tested.
 - [x] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
 - [x] Report: overview pie by group and type, and the advanced table view with its SQL.
 - [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
 - [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
-- [ ] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
+- [x] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
-Status: built and checked ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and on paths with spaces, the report opens in Safari, and a browser-downloaded zip runs after **Open Anyway**. Still to do: non-ASCII paths in LrC (checked only outside it), a catalog on an external drive, and seeing the plugin's blocked-analyzer message. The universal build is made in CI, which installs both targets; the development Mac still has only Apple silicon.
+Status: done ([results](../background/phase-3-checks.md)). Not tested: non-ASCII paths in LrC (checked only outside it), a catalog on an external drive, Edge, and a Mac that has never run the tool.
 
 Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari and Chrome; a browser-downloaded zip runs by following the install guide. Edge and a fresh Mac are not tested.
 

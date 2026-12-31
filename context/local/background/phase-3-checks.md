@@ -30,4 +30,4 @@ The CI-built universal zip (`0.1.0-5fde139`), downloaded in a browser and run fr
 
 ## Other checks by hand
 
-The report works in Safari. The plugin works on paths with spaces. Not tested: Edge, and a Mac that has never run the tool.
+The report works in Safari. The plugin works on paths with spaces. The plugin's "The analyzer did not run" message appeared when macOS blocked the analyzer. Not tested: non-ASCII paths in LrC, an external drive, Edge, and a Mac that has never run the tool.
