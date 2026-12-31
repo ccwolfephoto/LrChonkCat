@@ -40,6 +40,8 @@ open /tmp/report/report.html
 | `core/src/db.rs` | Table statistics, in snapshot or live mode |
 | `core/src/disk.rs` | Folder sizes |
 | `core/src/ai.rs` | AI data in `.lrcat-data`, by kind and folder |
+| `core/src/previews.rs` | Previews and smart previews, by kind and folder |
+| `core/src/folders.rs` | The folder tree both are added up over |
 | `core/src/report.rs` | Findings and result files |
 | `core/src/run_dir.rs` | Status, progress and cancel |
 | `core/report/` | The report page and the bundled [ECharts](https://echarts.apache.org/) |

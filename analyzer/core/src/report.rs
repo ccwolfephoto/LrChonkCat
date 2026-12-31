@@ -2,6 +2,8 @@
 use crate::ai;
 use crate::db::{self, Database};
 use crate::disk::Disk;
+use crate::folders::Breakdown;
+use crate::previews;
 use crate::run_dir::{RunDir, FORMAT_VERSION};
 use crate::{Error, Mode, Options};
 use serde::Serialize;
@@ -40,8 +42,10 @@ struct Report<'a> {
     notes: Vec<String>,
     findings: Vec<Finding>,
     database: &'a Database,
-    ai: Option<&'a ai::Breakdown>,
-    ai_kinds: [&'static str; 6],
+    ai: Option<&'a Breakdown>,
+    ai_kinds: [(&'static str, &'static str); 6],
+    previews: Option<&'a Breakdown>,
+    preview_kinds: [(&'static str, &'static str); 10],
     sql: [(&'static str, &'static str); 4],
 }
 
@@ -125,20 +129,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "Quit Lightroom normally.",
     ));
     ai_findings(database.ai.as_ref(), disk.ai_data, &mut all);
-    all.push(finding(
-        "previews",
-        "previews",
-        "Previews",
-        disk.previews,
-        "Discard 1:1 previews, or lower preview size or quality.",
-    ));
-    all.push(finding(
-        "smart_previews",
-        "smart_previews",
-        "Smart previews",
-        disk.smart_previews,
-        "Discard them where the original photos are online.",
-    ));
+    preview_findings(database.previews.as_ref(), disk, &mut all);
     all.push(finding(
         "helper",
         "other",
@@ -172,7 +163,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
 
 /// One finding for each kind of AI data, or one for all of it if it could not
 /// be broken down. The sizes add up to the folder on disk.
-fn ai_findings(ai: Option<&ai::Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
+fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
     let Some(ai) = ai else {
         all.push(finding(
             "ai_data",
@@ -200,6 +191,43 @@ fn ai_findings(ai: Option<&ai::Breakdown>, on_disk: u64, all: &mut Vec<Finding>)
         on_disk.saturating_sub(entries),
         "Managed by Lightroom.",
     ));
+}
+
+/// One finding for each kind of preview data, or one for each folder if they
+/// could not be broken down. The sizes add up to the folders on disk.
+fn preview_findings(breakdown: Option<&Breakdown>, disk: &Disk, all: &mut Vec<Finding>) {
+    let Some(breakdown) = breakdown else {
+        all.push(finding(
+            "previews",
+            "previews",
+            "Previews",
+            disk.previews,
+            "Discard 1:1 previews, or lower preview size or quality.",
+        ));
+        all.push(finding(
+            "smart_previews",
+            "smart_previews",
+            "Smart previews",
+            disk.smart_previews,
+            "Discard them where the original photos are online.",
+        ));
+        return;
+    };
+    for ((id, group, title, advice), kind) in previews::KINDS.into_iter().zip(&breakdown.kinds) {
+        let mut found = finding(id, group, title, kind.bytes, advice);
+        if kind.recoverable > 0 {
+            found.reclaimable_bytes = Some(kind.recoverable);
+            // There is no known way to remove the previews of removed photos.
+            found.confidence = if id.ends_with("orphaned") {
+                "low"
+            } else {
+                "medium"
+            };
+        }
+        found.photo_count = kind.photos;
+        found.folder_count = kind.folders;
+        all.push(found);
+    }
 }
 
 pub fn write(
@@ -238,9 +266,21 @@ pub fn write(
     if database.ai.is_none() && disk.ai_data > 0 {
         notes.push("The AI data could not be broken down, so only its total size is shown.".into());
     }
+    // An error can name a file, so the reasons are left out of a redacted report.
+    if !options.redact {
+        notes.append(&mut database.problems);
+    }
+    if database.previews.is_none() && disk.previews + disk.smart_previews > 0 {
+        notes.push(
+            "The previews could not be broken down, so only their total sizes are shown.".into(),
+        );
+    }
     if options.redact {
-        if let Some(ai) = &mut database.ai {
-            ai.redact();
+        for breakdown in [&mut database.ai, &mut database.previews]
+            .into_iter()
+            .flatten()
+        {
+            breakdown.redact();
         }
     }
 
@@ -271,7 +311,9 @@ pub fn write(
         findings,
         database: &database,
         ai: database.ai.as_ref(),
-        ai_kinds: ai::KINDS.map(|k| k.1),
+        ai_kinds: ai::KINDS.map(|k| (k.0, k.1)),
+        previews: database.previews.as_ref(),
+        preview_kinds: previews::KINDS.map(|k| (k.0, k.2)),
         sql: [
             ("Sizes", db::SQL_DBSTAT),
             ("Table of each index", db::SQL_TABLES),

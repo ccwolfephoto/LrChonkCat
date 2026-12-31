@@ -237,7 +237,9 @@ fn ai_fixture() -> Fixture {
         "DROP TABLE Adobe_images;
          DROP TABLE Adobe_libraryImageDevelopHistoryStep;
          CREATE TABLE Adobe_images (id_local INTEGER PRIMARY KEY, rootFile INTEGER);
-         CREATE TABLE AgLibraryFile (id_local INTEGER PRIMARY KEY, folder INTEGER);
+         CREATE TABLE AgLibraryFile
+             (id_local INTEGER PRIMARY KEY, id_global TEXT, folder INTEGER, idx_filename TEXT);
+         CREATE TABLE Adobe_variablesTable (name TEXT, value TEXT);
          CREATE TABLE AgLibraryFolder
              (id_local INTEGER PRIMARY KEY, rootFolder INTEGER, pathFromRoot TEXT);
          CREATE TABLE AgLibraryRootFolder
@@ -253,7 +255,9 @@ fn ai_fixture() -> Fixture {
          INSERT INTO AgLibraryRootFolder VALUES
              (1, 'Weddings', '/a/Weddings/'), (2, 'Recitals', '/a/Recitals/');
          INSERT INTO AgLibraryFolder VALUES (1, 1, '2024/June/'), (2, 2, '');
-         INSERT INTO AgLibraryFile VALUES (1, 1), (2, 2);
+         INSERT INTO AgLibraryFile VALUES (1, 'AAAAAAAA-0000-0000-0000-000000000001', 1, 'one.dng'),
+             (2, 'AAAAAAAA-0000-0000-0000-000000000002', 2, 'two.dng');
+         INSERT INTO Adobe_variablesTable VALUES ('AgPreviewBuilder_standardSize', '1440.0');
          INSERT INTO Adobe_images VALUES (1, 1), (2, 2);",
     )
     .unwrap();
@@ -387,4 +391,178 @@ fn redacted_reports_hold_no_folder_names() {
         assert!(!text.contains("Weddings"), "{name}");
     }
     assert_eq!(report(&options.out)["ai"]["folders"][0]["name"], "Folder 1");
+}
+
+/// The folders and originals of `ai_fixture`, with previews of photo 1 and 2.
+fn preview_fixture() -> Fixture {
+    let fixture = ai_fixture();
+    let one = "AAAAAAAA-0000-0000-0000-000000000001";
+    let two = "AAAAAAAA-0000-0000-0000-000000000002";
+    let gone = "AAAAAAAA-0000-0000-0000-000000000009";
+
+    // Photo 1's original exists; photo 2's does not.
+    let originals = fixture.root.join("originals");
+    fs::create_dir_all(originals.join("2024/June")).unwrap();
+    fs::write(originals.join("2024/June/one.dng"), "raw").unwrap();
+    let db = Connection::open(&fixture.catalog).unwrap();
+    db.execute(
+        "UPDATE AgLibraryRootFolder SET absolutePath = ?1 WHERE id_local = 1",
+        [format!("{}/", originals.display())],
+    )
+    .unwrap();
+    drop(db);
+
+    let previews = "Été 2026 Previews.lrdata";
+    fixture.sidecar(&format!("{previews}/root-pixels.db"), 7);
+    // uuid, long side, the photo's long side, bytes, the photo if listed
+    let levels = [
+        (one, 1024, 8192, 100, Some(1)),
+        (one, 2048, 8192, 200, Some(1)),
+        (one, 4096, 8192, 400, Some(1)),
+        (one, 8192, 8192, 800, Some(1)),
+        // A small photo is full size at an ordinary level: not a 1:1 preview.
+        (two, 960, 960, 30, Some(2)),
+        (gone, 1024, 8192, 5, None),
+    ];
+    for (uuid, side, _, bytes, _) in levels {
+        fixture.sidecar(&format!("{previews}/A/{uuid}-d_{side}"), bytes);
+    }
+    fixture.sidecar(&format!("{previews}/A/{one}-old_1024"), 3);
+
+    let path = fixture.catalog.with_file_name(previews).join("previews.db");
+    let db = Connection::open(path).unwrap();
+    db.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         CREATE TABLE Pyramid (uuid, digest, croppedWidth, croppedHeight);
+         CREATE TABLE PyramidLevel (uuid, digest, longDimension);
+         CREATE TABLE ImageCacheEntry (imageId, uuid, digest);",
+    )
+    .unwrap();
+    for (uuid, side, full, _, image) in levels {
+        db.execute(
+            "INSERT INTO PyramidLevel VALUES (?1, 'd', ?2)",
+            rusqlite::params![uuid, f64::from(side)],
+        )
+        .unwrap();
+        let known: bool = db
+            .query_row(
+                "SELECT count(*) FROM Pyramid WHERE uuid = ?1",
+                [uuid],
+                |r| r.get::<_, i64>(0).map(|n| n > 0),
+            )
+            .unwrap();
+        if !known {
+            db.execute(
+                "INSERT INTO Pyramid VALUES (?1, 'd', ?2, 10)",
+                rusqlite::params![uuid, f64::from(full)],
+            )
+            .unwrap();
+            if let Some(image) = image {
+                db.execute(
+                    "INSERT INTO ImageCacheEntry VALUES (?1, ?2, 'd')",
+                    // Lightroom stores the id as a REAL.
+                    rusqlite::params![f64::from(image), uuid],
+                )
+                .unwrap();
+            }
+        }
+    }
+    drop(db);
+
+    let smart = "Été 2026 Smart Previews.lrdata";
+    fixture.sidecar(&format!("{smart}/A/{one}.dng"), 1000);
+    fixture.sidecar(&format!("{smart}/A/{two}.dng"), 2000);
+    fixture.sidecar(&format!("{smart}/A/{gone}.dng"), 50);
+    fixture
+}
+
+#[test]
+fn previews_are_split_by_kind_and_folder() {
+    let fixture = preview_fixture();
+    let folder = fixture.catalog.parent().unwrap().to_path_buf();
+    let before = contents(&folder);
+    let size_of = |name: &str| -> u64 {
+        contents(&folder)
+            .iter()
+            .filter(|(path, _)| path.to_string_lossy().contains(name))
+            .map(|(_, bytes)| bytes.len() as u64)
+            .sum()
+    };
+
+    for (out, mode) in [("snapshot", Mode::Snapshot), ("live", Mode::Live)] {
+        let options = fixture.options(out, mode);
+        assert_eq!(run(&options).unwrap(), "ok");
+        assert!(contents(&folder) == before, "{mode:?} changed the folder");
+
+        let report = report(&options.out);
+        let kinds: Vec<(u64, u64)> = report["previews"]["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| {
+                (
+                    k["bytes"].as_u64().unwrap(),
+                    k["recoverable"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        let database = size_of("previews.db");
+        assert_eq!(
+            kinds,
+            [
+                (330, 0),     // standard
+                (1200, 1200), // 1:1
+                (5, 5),       // of removed photos
+                (3, 0),       // other files
+                (7, 0),       // small thumbnails
+                (database, 0),
+                (1000, 1000), // smart, original online
+                (2000, 0),    // smart, original not found
+                (50, 50),     // smart, of removed photos
+                (0, 0),
+            ],
+            "{mode:?}"
+        );
+
+        // The findings add up to the two folders on disk.
+        for (group, name) in [
+            ("previews", " Previews.lrdata"),
+            ("smart_previews", " Smart Previews.lrdata"),
+        ] {
+            let found: u64 = report["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|f| f["kind"] == group)
+                .map(|f| f["bytes"].as_u64().unwrap())
+                .sum();
+            let on_disk = size_of(&format!("2026{name}"));
+            assert_eq!(found, on_disk, "{group}");
+        }
+
+        let folders = report["previews"]["folders"].as_array().unwrap();
+        let named = |name: &str| folders.iter().find(|f| f["name"] == name).unwrap();
+        assert_eq!(named("June")["photos"], 1);
+        assert_eq!(named("June")["recoverable"], 2200);
+        assert_eq!(named("Recitals")["recoverable"], 0);
+    }
+}
+
+#[test]
+fn previews_without_a_readable_database_keep_their_totals() {
+    let fixture = preview_fixture();
+    let database = fixture
+        .catalog
+        .with_file_name("Été 2026 Previews.lrdata")
+        .join("previews.db");
+    fs::write(database, "not a database").unwrap();
+    let options = fixture.options("out", Mode::Snapshot);
+    assert_eq!(run(&options).unwrap(), "ok");
+    let report = report(&options.out);
+    assert!(report["previews"].is_null());
+    assert!(report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["finding_id"] == "smart_previews" && f["bytes"] == 3050));
 }

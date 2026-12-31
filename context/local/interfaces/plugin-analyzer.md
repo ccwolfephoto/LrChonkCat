@@ -66,7 +66,9 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 
 AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind, ahead of `folders.csv`.
 
-In `report.json`, `ai` holds `kinds` and the `folders` tree; it is null without a breakdown.
+Previews have `preview_standard`, `preview_full` (1:1), `preview_orphaned`, `preview_other`, `preview_root_pixels` and `preview_database`, which add up to `Previews.lrdata`. Smart previews have `smart_online`, `smart_offline`, `smart_orphaned` and `smart_other`, which add up to `Smart Previews.lrdata`. Without a breakdown there are the findings `previews` and `smart_previews`.
+
+In `report.json`, `ai` and `previews` each hold `kinds` and a `folders` tree, and are null without a breakdown. A note gives the reason, except in a redacted report.
 
 ### folders.csv
 

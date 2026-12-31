@@ -30,7 +30,6 @@ pub fn measure(
     run_dir: &RunDir,
 ) -> Result<Disk, Error> {
     let folder = catalog.parent().unwrap_or(Path::new("."));
-    let stem = catalog.file_stem().unwrap_or_default().to_string_lossy();
     let mut disk = Disk::default();
     let metadata = fs::metadata(catalog)?;
     disk.lrcat = metadata.len();
@@ -39,13 +38,12 @@ pub fn measure(
 
     let mut data = catalog.as_os_str().to_owned();
     data.push("-data");
-    let beside = |suffix: &str| folder.join(format!("{stem} {suffix}.lrdata"));
     let unreadable = &mut disk.unreadable;
     disk.ai_data = size_of(Path::new(&data), unreadable, run_dir)?;
-    disk.previews = size_of(&beside("Previews"), unreadable, run_dir)?;
-    disk.smart_previews = size_of(&beside("Smart Previews"), unreadable, run_dir)?;
-    disk.helper = size_of(&beside("Helper"), unreadable, run_dir)?;
-    disk.sync = size_of(&beside("Sync"), unreadable, run_dir)?;
+    disk.previews = size_of(&beside(catalog, "Previews"), unreadable, run_dir)?;
+    disk.smart_previews = size_of(&beside(catalog, "Smart Previews"), unreadable, run_dir)?;
+    disk.helper = size_of(&beside(catalog, "Helper"), unreadable, run_dir)?;
+    disk.sync = size_of(&beside(catalog, "Sync"), unreadable, run_dir)?;
 
     disk.backups_dir = backups_dir.map_or_else(|| folder.join("Backups"), Path::to_path_buf);
     // Lightroom makes one subfolder per backup.
@@ -64,6 +62,12 @@ pub fn measure(
     }
     disk.old_backups = newest.map_or(0, |(_, size)| disk.backups - size);
     Ok(disk)
+}
+
+/// One of the `.lrdata` folders beside the catalog, such as `<name> Previews.lrdata`.
+pub fn beside(catalog: &Path, suffix: &str) -> PathBuf {
+    let stem = catalog.file_stem().unwrap_or_default().to_string_lossy();
+    catalog.with_file_name(format!("{stem} {suffix}.lrdata"))
 }
 
 fn seconds(time: SystemTime) -> u64 {

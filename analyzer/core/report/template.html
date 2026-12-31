@@ -37,8 +37,8 @@ nav button[aria-selected="true"] { border-color: var(--series-1); font-weight: 6
 .crumbs button { color: var(--series-1); padding: 0; }
 .overview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 #chart { width: 380px; height: 340px; }
-#map { height: 300px; margin: 8px 0; }
-#folders { font-size: 12px; } #folders th, #folders td { padding-right: 8px; }
+.map { height: 300px; margin: 8px 0; }
+table.folders { font-size: 12px; } table.folders th, table.folders td { padding-right: 8px; }
 .overview .side { flex: 1; min-width: 320px; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
@@ -58,10 +58,11 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
 <div id="about" class="muted"></div>
 <div id="notes"></div>
 <div class="hero" id="hero"></div>
-<p class="muted">How much of the history and previews can be recovered is not estimated yet.</p>
+<p class="muted">How much of the history can be recovered is not estimated yet.</p>
 <nav id="tabs" role="tablist">
   <button role="tab" data-page="overview" aria-selected="true">Overview</button>
   <button role="tab" data-page="ai" aria-selected="false" hidden>AI data</button>
+  <button role="tab" data-page="previews" aria-selected="false" hidden>Previews</button>
   <button role="tab" data-page="advanced" aria-selected="false">Advanced</button>
 </nav>
 <section id="overview">
@@ -77,11 +78,13 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
   <p class="muted">Recoverable means that only older history steps refer to it, so Clear All History Steps
     Except Last and then Optimize Catalog should release it, or that nothing refers to it. It is an estimate.
     Clearing history cannot be undone, so back up first. Data shared by several photos counts once.</p>
-  <div class="scroll"><table id="kinds"></table></div>
-  <h2>By folder</h2>
-  <p class="crumbs" id="ai-crumbs"></p>
-  <div id="map" role="img" aria-label="Size of each folder; the table below has the same numbers"></div>
-  <div class="scroll"><table id="folders"></table></div>
+  <div class="breakdown"></div>
+</section>
+<section id="previews" hidden>
+  <p class="muted">Recoverable means 1:1 previews, which Discard 1:1 Previews removes; smart previews whose
+    original is on a connected disk; and previews of photos no longer in the catalog. It is an estimate.
+    Without smart previews you cannot edit a photo while its original is disconnected.</p>
+  <div class="breakdown"></div>
 </section>
 <section id="advanced" hidden>
   <p id="pages" class="muted"></p>
