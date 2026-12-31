@@ -26,7 +26,7 @@ Lightroom Classic
 | Core library | `analyzer/core/` | Catalog access, sizes, attribution, findings, report |
 | CLI | `analyzer/cli/` | Argument handling around the core, so a Tauri shell could reuse the core later |
 
-Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbstat` enabled, so no custom build is needed (tested on Apple silicon with rusqlite 0.44.0 and SQLite 3.55.0; Windows not yet tested), `serde`, `serde_json`, `clap`, `walkdir`, `anyhow`.
+Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbstat` enabled, so no custom build is needed (tested on Apple silicon with rusqlite 0.44.0 and SQLite 3.55.0; Windows not yet tested), `rocksdb` for `.lrcat-data` (builds C++ and needs `libclang`), `serde`, `serde_json`, `clap`, `walkdir`, `anyhow`.
 
 ## 2. Decisions
 
@@ -87,7 +87,7 @@ Live mode has two limits, both shown to the user:
 | Catalog | Indexes and core photo records | `dbstat` | Inherent; shown so totals add up |
 | Catalog | Unused space inside pages | `dbstat` unused | Not counted as recoverable |
 | WAL | Uncheckpointed `-wal` | file size | Quit LrC normally |
-| AI data | Masks, Denoise, Remove and other results in `.lrcat-data` | section 8 | Delete unneeded masks and AI edits; whether that frees space is to be tested |
+| AI data | Denoise, Remove, masks and other results in `.lrcat-data` | RocksDB entries, section 8 | Delete unneeded AI edits, clear the history that refers to them, then Optimize Catalog and restart (section 8) |
 | Previews | Standard and 1:1 previews | `Previews.lrdata`, `previews.db`* | Discard 1:1, lower size or quality |
 | Previews | Orphaned previews | `previews.db`* against the catalog | Rebuild previews |
 | Smart previews | All, and orphaned | `Smart Previews.lrdata`* | Discard where originals are online |
@@ -117,7 +117,7 @@ What this means for the design:
 - Estimate reclaimable bytes separately for both manual choices, if milestone steps can be identified*.
 - Advice says that clearing cannot be undone from the History panel and to back up the catalog first*.
 - On LrC older than 16.0, the report says that bulk cleanup needs an upgrade.
-- Pixel data from AI edits reportedly goes only when the history step or snapshot holding it is deleted ([article](https://www.lightroomqueen.com/whats-new-in-lightroom-2026-11/)); others report `.lrcat-data` not shrinking. Test in Phase 3.
+- AI data goes only once nothing refers to it. In a test on LrC 16.1, deleting an edit freed nothing, clearing history removed the last references, and the data was gone after Optimize Catalog and a restart (section 8).
 - SDK 16.x reportedly adds `catalog:getRecordDevelopHistory` and `catalog:recordDevelopHistory` ([third-party notes](https://github.com/jimjohnbeebe-jpg/LrC_Autonomous_Gateway/issues/362)). The plugin may read the setting and mention it, never change it. Confirm in the 16.1 SDK.
 
 ## 7. Analysis
@@ -131,21 +131,31 @@ What this means for the design:
 
 ## 8. AI data in `.lrcat-data`
 
-User reports say this package holds AI masks and Remove results and, from LrC 14.4, Denoise, Raw Details and Super Resolution data ([Adobe forum](https://community.adobe.com/questions-675/lrcat-data-file-is-too-large-and-very-slow-to-copy-causing-very-slow-backups-1617715)). That is newer than the 14.3 reference SDK. Some also report that removing Denoise does not shrink it. No official format description was found.
+A RocksDB database, keyed by 32-digit digests that the develop settings, history, snapshots and before-settings refer to ([spike notes](../background/ai-data-spike.md)). The analyzer opens it read-only, directly, with RocksDB's log directed outside the folder.
 
-The analysis is built in levels, each depending on what Phase 1 finds:
-
-| Level | Shows | Needs |
+| Kind | Identified by field | Share on the test catalog |
 |---|---|---|
-| 1 | Total size, file count, growth by file date | Nothing: folder walk |
-| 2 | Split by kind of data | Kinds distinguishable from layout or file headers* |
-| 3 | By folder | A link from catalog develop settings or history to stored items* |
-| 4 | Unreferenced data | Level 3, and every kind of reference understood |
+| Denoise | `OriginalInstanceDigest` | 70% |
+| Remove, alternative results | `pm_patch_variation` | 18% |
+| Remove, applied patches | `pm_patch` | 11% |
+| Masks | `MaskDigest`, `pm_patch_mask` | 1% |
+| Other | remaining fields | under 1% |
 
-- Level 4 is reported as low confidence, and never leads to deleting files. Users have reported lost or broken masks after tampering with this package.
-- Items shared by several photos or history steps count once in totals.
-- The package is read under the same read-only rules as the catalog.
+| Level | Shows | Result |
+|---|---|---|
+| 1 | Total size and entry count | Go |
+| 2 | Split by kind | Go |
+| 3 | By folder, through the referring image | Go |
+| 4 | Unreferenced entries | Possible; almost none found on the test catalog |
+
+- Entries referenced only by history count toward what history cleanup can recover. This was confirmed on a scratch catalog: they were removed after history was cleared, the catalog optimized and LrC restarted.
+- Entries that current settings refer to are not recoverable by history cleanup, including unused Remove variations.
+- Unreferenced entries may just be waiting for Optimize Catalog and a restart, so the advice for them is to do that.
+- Entries shared by several photos or history steps count once in totals.
+- Level 4 is reported as low confidence and never leads to deleting anything.
+- A field name the analyzer does not know is reported as "Other".
 - The same data is included in catalog backups, so the backups page says so.
+- RocksDB is offered under Apache 2.0 or GPLv2; we use Apache 2.0 and include its notice.
 
 ## 9. More from the `.lrdata` folders
 
@@ -202,4 +212,4 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 ## 14. Open questions
 
 - Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 10)?
-- How are items in `.lrcat-data` linked to photos, and so to folders?
+- Can unused Remove variations be discarded while the Remove stays applied?

@@ -1,0 +1,12 @@
+# Throwaway Phase 1 tool. Not part of the analyzer.
+[package]
+name = "ai-data-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+rocksdb = { version = "*", default-features = false }
+
+[profile.release]
+strip = true

@@ -20,14 +20,16 @@ Finds out how deep the report on `.lrcat-data` can go. It is the largest item in
 
 Work on a copy until a read-only open is shown to write nothing.
 
-- [ ] Open a copy read-only with `rust-rocksdb`; list any file it creates or changes.
-- [ ] Record column families, key format, value sizes and the role of the `.blob` files.
-- [ ] Find how entries link to photos, such as through the digest columns in the catalog.
-- [ ] On a scratch catalog, compare before and after adding and removing a mask, Denoise and Remove, including whether the space is ever freed.
-- [ ] Try reading the original while LrC has it open.
-- [ ] Measure what the RocksDB library adds to build time and binary size.
+- [x] Open a copy read-only with `rust-rocksdb`; list any file it creates or changes.
+- [x] Record column families, key format, value sizes and the role of the `.blob` files.
+- [x] Find how entries link to photos, such as through the digest columns in the catalog.
+- [x] On a scratch catalog, compare before and after adding and removing a mask, Denoise and Remove, including whether the space is ever freed.
+- [x] Try reading the original while LrC has it open.
+- [x] Measure what the RocksDB library adds to build time and binary size.
 
 Needs from the user: a scratch catalog, and the AI edits made in LrC.
+
+Results: [spike notes](../background/ai-data-spike.md).
 
 Exit: go or no-go for each of the four levels, and for reading while LrC is open; notes in `context/local/background/`; design documents updated.
 
@@ -63,7 +65,7 @@ Test catalog: `var/test-cat/test-cat.lrcat` (ignored by Git). WAL mode and a liv
 - [ ] Map `Previews.lrdata`, `previews.db` and `Smart Previews.lrdata`, including both preview layouts.
 - [ ] Explore the rest of the schema: history, settings, snapshots, before-settings, folder tables; and what fills `Helper.lrdata`.
 - [ ] Add the 16.1 SDK to `context/reference-repos/` and re-check the SDK calls in the design.
-- [ ] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps.
+- [ ] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps. Phase 1 showed only that clearing from the History panel releases AI data.
 - [ ] Time the attribution queries, the snapshot and a live scan.
 
 Exit: time and memory targets; schema and timing notes in `context/local/background/`; design documents updated.
