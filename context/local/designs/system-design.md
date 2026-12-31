@@ -35,7 +35,7 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 | Database access | External program | Lua in LrC: the SDK gives no database access |
 | Language | Rust | Go: easier to learn, but `dbstat` support needs checking and a later Tauri window fits less well. Python: needs an interpreter, especially on Windows. |
 | UI | Static HTML report | Tauri: more build and packaging work, plus a channel back to the plugin. LrView: poor graphics. |
-| Charts | Vendored ECharts (proposed), inlined | CDN: breaks offline use and P1 |
+| Charts | Vendored ECharts 6.1.0, inlined | CDN: breaks offline use and P1 |
 | Plugin data format | CSV | JSON: the SDK has no documented parser. Generated Lua: means evaluating output. |
 
 ## 3. Flow
@@ -205,7 +205,7 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 
 ## 13. Distribution
 
-- macOS: universal binary (`lipo`), Developer ID signing and notarization, which needs a paid Apple Developer account. Without it Gatekeeper blocks downloaded copies. The account exists; a Developer ID Application certificate still has to be created, for Phase 3, when the first binary is built. Not a blocker.
+- macOS: universal binary (`lipo`), ad-hoc signed. Developer ID signing and notarization are postponed to Phase 11, because a misconfiguration of the Apple developer account prevents creating the certificate. Until then macOS blocks or may block the downloaded binary, and the install guide explains how to allow it.
 - Windows: x64 build. Signing is optional at first; SmartScreen or antivirus warnings are possible.
 - GitHub Actions builds both and packages one plugin zip with third-party license notices.
 - A tag `vX.Y.Z` on `main` publishes that zip as a GitHub Release; the tag is the only source of the version.

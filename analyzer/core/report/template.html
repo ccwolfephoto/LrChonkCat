@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing may be loaded from anywhere: the report works offline and sends nothing. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>LrChonkCat report</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff; --text: #191919; --muted: #666666; --line: #e4e4e4; --note: #f5f5f5;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --rest: #a8a8a8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #191919; --text: #efefef; --muted: #9c9c9c; --line: #333333; --note: #242424;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --rest: #6b6b6b;
+  }
+}
+body { margin: 0 auto; padding: 24px; max-width: 1100px; background: var(--surface); color: var(--text);
+  font: 14px/1.45 -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 28px 0 8px; }
+.muted, th { color: var(--muted); }
+.hero { display: flex; gap: 40px; margin: 20px 0; }
+.hero b { display: block; font-size: 28px; }
+.note { background: var(--note); border-radius: 4px; padding: 8px 12px; margin: 8px 0; }
+nav button, .crumbs button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+nav { border-bottom: 1px solid var(--line); margin-top: 16px; }
+nav button { padding: 8px 12px; border-bottom: 2px solid transparent; }
+nav button[aria-selected="true"] { border-color: var(--series-1); font-weight: 600; }
+.crumbs button { color: var(--series-1); padding: 0; }
+.overview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+#chart { width: 380px; height: 340px; }
+.overview .side { flex: 1; min-width: 320px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; }
+td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th[data-sort] { cursor: pointer; }
+tr[data-open] { cursor: pointer; } tr[data-open] td:first-child { text-decoration: underline; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+#tables { font-size: 12px; } #tables th, #tables td { padding-right: 8px; }
+#tables td:first-child { overflow-wrap: anywhere; }
+pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>LrChonkCat report</h1>
+<div id="about" class="muted"></div>
+<div id="notes"></div>
+<div class="hero" id="hero"></div>
+<p class="muted">How much of the history, AI data and previews can be recovered is not estimated yet.</p>
+<nav id="tabs" role="tablist">
+  <button role="tab" data-page="overview" aria-selected="true">Overview</button>
+  <button role="tab" data-page="advanced" aria-selected="false">Advanced</button>
+</nav>
+<section id="overview">
+  <p class="crumbs" id="crumbs"></p>
+  <div class="overview">
+    <div id="chart" role="img" aria-label="Share of disk space; the table beside it has the same numbers"></div>
+    <div class="side scroll"><table id="parts"></table></div>
+  </div>
+  <h2>Findings, most recoverable first</h2>
+  <div class="scroll"><table id="findings"></table></div>
+</section>
+<section id="advanced" hidden>
+  <p id="pages" class="muted"></p>
+  <div class="scroll"><table id="tables"></table></div>
+  <h2>SQL used</h2>
+  <div id="sql"></div>
+</section>
+<script>/*CHARTS*/</script>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

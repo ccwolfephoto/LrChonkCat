@@ -1,0 +1,212 @@
+"use strict";
+(function () {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const $ = (id) => document.getElementById(id);
+
+  // Colors belong to a group or type, never to its rank.
+  const groups = [
+    ["catalog", "Catalog file", 1], ["wal", "Write-ahead log", 2], ["ai_data", "AI data", 3],
+    ["previews", "Previews", 4], ["smart_previews", "Smart previews", 5],
+    ["other", "Other folders", 6], ["backups", "Backups", 7],
+  ];
+  const typeSlots = {
+    develop_history: 1, xmp: 2, develop_settings: 3, records: 4, indexes: 5,
+    before_settings: 6, free_pages: 7, plugin_data: 8, helper: 1, sync: 2,
+  };
+  const color = (slot) =>
+    getComputedStyle(document.documentElement).getPropertyValue(slot ? `--series-${slot}` : "--rest").trim();
+
+  function size(bytes) {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let n = bytes, u = 0;
+    while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
+    return `${u === 0 || n >= 100 ? Math.round(n) : n.toFixed(1)} ${units[u]}`;
+  }
+  const percent = (part, whole) => {
+    const p = whole ? (100 * part) / whole : 0;
+    return p > 0 && p < 0.1 ? "<0.1%" : `${p.toFixed(1)}%`;
+  };
+  const when = (seconds) => new Date(seconds * 1000).toLocaleString();
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function row(cells, numeric, header) {
+    const tr = document.createElement("tr");
+    cells.forEach((cell, i) => {
+      const td = element(header ? "th" : "td", undefined, numeric.includes(i) ? "n" : "");
+      td.append(cell);
+      tr.append(td);
+    });
+    return tr;
+  }
+
+  $("about").textContent =
+    `${data.catalog_path} · ${data.mode} mode · ${when(data.generated_at)} · ` +
+    `catalog file last written ${when(data.catalog_modified)}, write-ahead log ${size(data.wal_bytes)}`;
+  data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
+
+  const recoverable = data.findings.reduce((sum, f) => sum + (f.reclaimable_bytes || 0), 0);
+  [["Total on disk", size(data.total_bytes)], ["Recoverable, of what is estimated so far", size(recoverable)]].forEach(([label, value]) => {
+    const box = element("div", label, "muted");
+    const big = element("b", value);
+    big.style.color = "var(--text)";
+    box.prepend(big);
+    $("hero").append(box);
+  });
+
+  const chart = echarts.init($("chart"), null, { renderer: "svg" });
+  let open = null; // the group drilled into, or null for all groups
+
+  function parts() {
+    if (!open) {
+      return groups
+        .map(([id, title, slot]) => {
+          const inside = data.findings.filter((f) => f.kind === id);
+          return { id, title, slot, bytes: inside.reduce((s, f) => s + f.bytes, 0), expands: inside.length > 1 };
+        })
+        .filter((p) => p.bytes > 0)
+        .sort((a, b) => b.bytes - a.bytes);
+    }
+    const inside = data.findings.filter((f) => f.kind === open).sort((a, b) => b.bytes - a.bytes);
+    return inside.map((f) => ({ id: f.finding_id, title: f.title, slot: typeSlots[f.finding_id], bytes: f.bytes }));
+  }
+
+  function draw() {
+    const list = parts();
+    const whole = list.reduce((s, p) => s + p.bytes, 0);
+
+    // Types without a color of their own share one gray slice.
+    const slices = list.filter((p) => p.slot);
+    const rest = list.filter((p) => !p.slot).reduce((s, p) => s + p.bytes, 0);
+    if (rest) slices.push({ title: "Smaller types", bytes: rest });
+
+    chart.setOption({
+      animation: false,
+      tooltip: {
+        confine: true,
+        backgroundColor: color(0) && getComputedStyle(document.body).backgroundColor,
+        textStyle: { color: getComputedStyle(document.body).color },
+        formatter: (p) => `${p.name}<br><b>${size(p.value)}</b> (${percent(p.value, whole)})`,
+      },
+      series: [{
+        type: "pie",
+        radius: ["45%", "90%"],
+        label: { show: false },
+        itemStyle: { borderColor: getComputedStyle(document.body).backgroundColor, borderWidth: 2 },
+        data: slices.map((p) => ({ name: p.title, value: p.bytes, id: p.id, itemStyle: { color: color(p.slot) } })),
+      }],
+    }, true);
+
+    const crumbs = $("crumbs");
+    crumbs.textContent = "";
+    if (open) {
+      const up = element("button", "All groups");
+      up.onclick = () => { open = null; draw(); };
+      crumbs.append(up, ` / ${groups.find((g) => g[0] === open)[1]}`);
+    } else {
+      crumbs.textContent = "All groups. Click one to see what is in it.";
+    }
+
+    const table = $("parts");
+    table.textContent = "";
+    table.append(row([open ? "Type" : "Group", "Size", "Share"], [1, 2], true));
+    list.forEach((p) => {
+      const name = element("span");
+      const key = element("span", "", "key");
+      key.style.background = color(p.slot);
+      name.append(key, p.title);
+      const tr = row([name, size(p.bytes), percent(p.bytes, whole)], [1, 2]);
+      if (p.expands) {
+        tr.dataset.open = p.id;
+        tr.tabIndex = 0;
+        tr.onclick = () => { open = p.id; draw(); };
+        tr.onkeydown = (e) => { if (e.key === "Enter") tr.onclick(); };
+      }
+      table.append(tr);
+    });
+  }
+  chart.on("click", (e) => {
+    if (!open && data.findings.filter((f) => f.kind === e.data.id).length > 1) { open = e.data.id; draw(); }
+  });
+  draw();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+  const findings = $("findings");
+  findings.append(row(["Finding", "Size", "Recoverable", "Confidence", "What you can do"], [1, 2], true));
+  data.findings.forEach((f) => {
+    findings.append(row([
+      f.title, size(f.bytes),
+      f.reclaimable_bytes === null ? "not estimated" : size(f.reclaimable_bytes),
+      f.reclaimable_bytes === null ? "" : f.confidence, f.advice,
+    ], [1, 2]));
+  });
+
+  const db = data.database;
+  $("pages").textContent =
+    `Page size ${db.page_size} bytes · ${db.page_count.toLocaleString()} pages · ` +
+    `${db.freelist_count.toLocaleString()} free · journal mode ${db.wal_mode ? "WAL" : "rollback"}`;
+
+  const fileBytes = db.page_count * db.page_size;
+  const columns = [
+    ["Name", (t) => t.name], ["Type", (t) => t.type], ["Category", (t) => t.category],
+    ["Rows", (t) => t.rows, (v) => v.toLocaleString()],
+    ["Pages", (t) => t.pages, (v) => v.toLocaleString()],
+    ["Total", (t) => t.total_bytes, size], ["Payload", (t) => t.payload_bytes, size],
+    ["Unused", (t) => t.unused_bytes, size],
+    ["Avg row", (t) => (t.rows ? Math.round(t.total_bytes / t.rows) : null), size],
+    ["% of file", (t) => t.total_bytes, (v) => percent(v, fileBytes)],
+  ];
+  const numeric = [3, 4, 5, 6, 7, 8, 9];
+  let sortBy = 5, ascending = false;
+  function drawTables() {
+    const value = columns[sortBy][1];
+    const rows = [...db.tables].sort((a, b) => {
+      const x = value(a) ?? -1, y = value(b) ?? -1;
+      return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y);
+    });
+    const table = $("tables");
+    table.textContent = "";
+    const head = row(columns.map((c) => c[0]), numeric, true);
+    [...head.children].forEach((th, i) => {
+      th.dataset.sort = i;
+      th.tabIndex = 0;
+      if (i === sortBy) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+      th.onclick = () => { ascending = i === sortBy ? !ascending : i < 3; sortBy = i; drawTables(); };
+      th.onkeydown = (e) => { if (e.key === "Enter") th.onclick(); };
+    });
+    table.append(head);
+    rows.forEach((t) => {
+      table.append(row(columns.map(([, get, format]) => {
+        const v = get(t);
+        return v === null ? "" : format ? format(v) : v;
+      }), numeric));
+    });
+  }
+  drawTables();
+  data.sql.forEach(([label, sql]) => {
+    $("sql").append(element("div", label, "muted"), element("pre", sql));
+  });
+
+  document.querySelectorAll("#tabs button").forEach((button) => {
+    button.onclick = () => {
+      document.querySelectorAll("#tabs button").forEach((b) => {
+        const chosen = b === button;
+        b.setAttribute("aria-selected", chosen);
+        $(b.dataset.page).hidden = !chosen;
+      });
+      chart.resize();
+    };
+  });
+  // Lets a link open a page or a group directly: report.html#advanced, #catalog
+  const target = location.hash.slice(1);
+  if (target === "advanced") {
+    document.querySelector('[data-page="advanced"]').click();
+    // The hash also names the section, so the browser would scroll past the heading.
+    addEventListener("load", () => scrollTo(0, 0));
+  }
+  else if (groups.some((g) => g[0] === target)) { open = target; draw(); }
+})();

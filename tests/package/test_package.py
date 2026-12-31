@@ -23,6 +23,11 @@ class PackageTest(unittest.TestCase):
                          "LrChonkCat.lrplugin/Info.lua"):
                 self.assertIn(f"{top}/{name}", names)
             self.assertFalse([n for n in names if "/." in n])
+            if package.BINARY.is_file():
+                self.assertIn(f"{top}/THIRD-PARTY-NOTICES.txt", names)
+                with zipfile.ZipFile(target) as archive:
+                    entry = archive.getinfo(f"{top}/LrChonkCat.lrplugin/bin/macos/chonkcat")
+                self.assertTrue(entry.external_attr >> 16 & 0o111, "the analyzer is not executable")
             subprocess.run(["luajit", "tests/plugin/smoke.lua",
                             f"{tmp}/{top}/LrChonkCat.lrplugin/", "1.2.3"], cwd=ROOT, check=True)
 
