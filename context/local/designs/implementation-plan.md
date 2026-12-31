@@ -57,7 +57,7 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [x] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
 - [x] Report: overview pie by group and type, and the advanced table view with its SQL.
 - [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
-- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
+- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 12.
 - [x] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
@@ -99,7 +99,69 @@ Exit: parts add up to the folder sizes, with any remainder shown; spot checks ag
 
 Exit met: parts add up on the test and scratch catalogs, and the levels counted as 1:1 are the ones LrC removed when discarding them on the scratch catalog.
 
-## Phase 7: catalog and history by folder
+## Phase 7: UI tweaks
+
+Small changes to the plugin dialog and report.
+
+### Choose what to analyze
+
+The plugin dialog has two checkboxes, for the AI data and previews breakdowns. Both are checked the first time, and the choice is remembered.
+
+- [ ] Analyzer: `--skip-ai-data` and `--skip-previews`, which leave out reading `.lrcat-data` and the preview folders' contents.
+- [ ] Plugin: the two checkboxes, stored in `LrPrefs` and passed to the analyzer.
+- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the recoverable total leaves it out.
+
+Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too.
+
+Exit: in all four combinations, run from LrC, the footprint totals agree; a skipped breakdown has no tab; its store or database is not opened or copied.
+
+### Say "purgeable"
+
+Much of this space is freed only by deleting something, such as history steps or previews, so "recoverable" and "reclaimable" promise too much. Both become "purgeable".
+
+- [ ] Report text and advice, release notes, README and install guide, where the word means freeing space.
+- [ ] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
+- [ ] Requirements, system design and interface documents. Background notes are dated records and stay as written.
+
+Exit: neither old word is left in the report, its output files or the user documents.
+
+### Consequences of each finding
+
+The findings table gets a "Consequences" column. "What you can do" holds only the steps to take. "Consequences" says what taking them means for the workflow and the data: what is lost, whether it can be rebuilt and at what cost, and what stops working until then.
+
+- [ ] Split the text of every finding in two, including the findings used when there is no breakdown.
+- [ ] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
+- [ ] Check each consequence in LrC on the scratch catalog, or say in the text that it is not certain.
+- [ ] Where there is nothing to do, say so, and leave no consequence implied.
+
+Each consequence starts with an emoji and a short label for how serious it is, so that color is not the only signal:
+
+| Mark | Meaning | Example |
+|---|---|---|
+| ⚪ None | Nothing to do, or nothing changes | Core photo records |
+| 🟢 Minor | Lightroom rebuilds it by itself, with at most a short wait | Discarding 1:1 previews |
+| 🟡 Moderate | Can be rebuilt, but takes real time, effort or connected drives, or limits work until then | Discarding smart previews of offline originals |
+| 🔴 Permanent | Something is lost for good | Clearing history steps |
+
+- [ ] Grade every finding by its worst outcome, taking the higher grade when unsure.
+- [ ] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
+
+Exit: every finding has steps and consequences; no consequence text is left among the steps; the table is readable at a laptop's window width.
+
+### Tabs
+
+```
+📊 Overview | 📋 Findings | 📁 AI Data by Folder | 📁 Previews by Folder | 🗃️ Database Details
+```
+
+- [ ] Rename the tabs and add the icons, hidden from screen readers.
+- [ ] Move the findings table to its own Findings tab. Overview keeps the three largest findings, with a link to the rest.
+- [ ] Use the new names in the README and install guide.
+- [ ] Phase 8's edit history page follows the same pattern: "📁 History by Folder".
+
+Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
+
+## Phase 8: catalog and history by folder
 
 - [ ] Folder-level findings with advice, `findings.csv`, `folders.csv`.
 - [ ] Edit history page, with recoverable space and size per photo.
@@ -108,7 +170,7 @@ Exit met: parts add up on the test and scratch catalogs, and the levels counted 
 
 Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; spot checks against LrC agree; completes on a 20,000-image test catalog within target.
 
-## Phase 8: collections
+## Phase 9: collections
 
 - [ ] Results dialog listing finding categories.
 - [ ] CSV parser; chunked collection creation from the largest N folders per finding.
@@ -116,7 +178,7 @@ Exit: fixture tests pass, including that each folder total equals its own photos
 
 Exit: a collection holds the photos of the chosen folders.
 
-## Phase 9: folder picker
+## Phase 10: folder picker
 
 Lets the user choose which folders to collect, such as one shoot, instead of only the largest N.
 
@@ -125,7 +187,7 @@ Lets the user choose which folders to collect, such as one shoot, instead of onl
 
 Exit: the collection holds exactly the chosen folders' photos; the picker stays responsive on a 20,000-image test catalog.
 
-## Phase 10: Windows support
+## Phase 11: Windows support
 
 Until this phase, only macOS is supported. Code in earlier phases avoids macOS-only assumptions, such as path separators and shell quoting, where that costs little.
 
@@ -149,7 +211,7 @@ Exit: the earlier phases' exit criteria are met on Windows.
 - WAL fixture with uncheckpointed data: snapshot mode sees it, live mode reports it as pending.
 - Manual LrC checklist per supported platform, including paths with spaces and non-ASCII characters.
 
-## Phase 11: signing and notarization
+## Phase 12: signing and notarization
 
 Postponed: a Developer ID Application certificate cannot be created because of a misconfiguration of the Apple developer account. Until then, users allow the analyzer by hand.
 
