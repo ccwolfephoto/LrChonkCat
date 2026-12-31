@@ -2,7 +2,7 @@
 -- tested outside Lightroom. See context/local/interfaces/plugin-analyzer.md.
 local Analyzer = {}
 
-Analyzer.FORMAT_VERSION = '1'
+Analyzer.FORMAT_VERSION = '2'
 
 -- One argument for the macOS shell, whatever characters it holds.
 function Analyzer.quote(argument)

@@ -24,7 +24,7 @@ struct Finding {
     folder_count: u64,
     photo_count: u64,
     bytes: u64,
-    reclaimable_bytes: Option<u64>,
+    purgeable_bytes: Option<u64>,
     confidence: &'static str,
     advice: Cow<'static, str>,
 }
@@ -69,7 +69,7 @@ fn finding(
         folder_count: 0,
         photo_count: 0,
         bytes,
-        reclaimable_bytes: None,
+        purgeable_bytes: None,
         confidence: "high",
         advice: advice.into(),
     }
@@ -116,7 +116,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         free,
         "Run Optimize Catalog.",
     );
-    free_pages.reclaimable_bytes = Some(free);
+    free_pages.purgeable_bytes = Some(free);
     all.push(free_pages);
     accounted += free;
 
@@ -160,29 +160,29 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         disk.backups,
         "Delete old backups. The estimate keeps the newest one.",
     );
-    backups.reclaimable_bytes = Some(disk.old_backups);
+    backups.purgeable_bytes = Some(disk.old_backups);
     backups.confidence = "medium";
     all.push(backups);
 
     all.retain(|f| f.bytes > 0);
-    // Most recoverable first, then largest.
-    all.sort_by_key(|f| std::cmp::Reverse((f.reclaimable_bytes.unwrap_or(0), f.bytes)));
+    // Most purgeable first, then largest.
+    all.sort_by_key(|f| std::cmp::Reverse((f.purgeable_bytes.unwrap_or(0), f.bytes)));
     all
 }
 
 /// Adds what Clear History Steps would remove to the history finding. The
-/// size recovered is for the choice that removes most; the advice gives both.
+/// size purged is for the choice that removes most; the advice gives both.
 fn estimate_history(history: &History, found: &mut Finding) {
     let kinds = &history.breakdown.kinds;
-    let all: u64 = kinds.iter().map(|k| k.recoverable).sum();
-    found.reclaimable_bytes = Some(all);
+    let all: u64 = kinds.iter().map(|k| k.purgeable).sum();
+    found.purgeable_bytes = Some(all);
     found.confidence = "medium";
     found.photo_count = kinds.iter().map(|k| k.photos).max().unwrap_or(0);
     found.folder_count = kinds.iter().map(|k| k.folders).max().unwrap_or(0);
     let develop = if history.develop_known {
         format!(
             "Clear Develop History Steps Except Last: about {}.",
-            size(kinds[0].recoverable)
+            size(kinds[0].purgeable)
         )
     } else {
         "The Develop choice is not estimated: no import or export step could be recognized."
@@ -225,7 +225,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
     let mut entries = 0;
     for ((id, title, advice), kind) in ai::KINDS.into_iter().zip(&ai.kinds) {
         let mut found = finding(id, "ai_data", title, kind.bytes, advice);
-        found.reclaimable_bytes = Some(kind.recoverable);
+        found.purgeable_bytes = Some(kind.purgeable);
         found.confidence = "medium";
         found.photo_count = kind.photos;
         found.folder_count = kind.folders;
@@ -263,8 +263,8 @@ fn preview_findings(breakdown: Option<&Breakdown>, disk: &Disk, all: &mut Vec<Fi
     };
     for ((id, group, title, advice), kind) in previews::KINDS.into_iter().zip(&breakdown.kinds) {
         let mut found = finding(id, group, title, kind.bytes, advice);
-        if kind.recoverable > 0 {
-            found.reclaimable_bytes = Some(kind.recoverable);
+        if kind.purgeable > 0 {
+            found.purgeable_bytes = Some(kind.purgeable);
             // There is no known way to remove the previews of removed photos.
             found.confidence = if id.ends_with("orphaned") {
                 "low"

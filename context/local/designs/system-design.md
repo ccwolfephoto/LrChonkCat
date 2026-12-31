@@ -78,7 +78,7 @@ Live mode has two limits, both shown to the user:
 | Catalog | Plug-in, publish, keyword, face data | related tables* | Remove unused plug-ins, services, keywords |
 | Catalog | Rejected photos | flag in `Adobe_images`* | Remove from catalog |
 | Catalog | Indexes and core photo records | `dbstat` | Inherent; shown so totals add up |
-| Catalog | Unused space inside pages | `dbstat` unused | Not counted as recoverable |
+| Catalog | Unused space inside pages | `dbstat` unused | Not counted as purgeable |
 | WAL | Uncheckpointed `-wal` | file size | Quit LrC normally |
 | AI data | Denoise, Remove, masks and other results in `.lrcat-data` | RocksDB entries, section 8 | Delete unneeded AI edits, clear the history that refers to them, then Optimize Catalog and restart (section 8) |
 | Previews | Standard and 1:1 previews | `Previews.lrdata`, `previews.db`* | Discard 1:1, lower size or quality |
@@ -89,9 +89,9 @@ Live mode has two limits, both shown to the user:
 
 Rules:
 
-- Inherent data is not called bloat. "Reclaimable" is always labeled an estimate.
-- Unused space inside pages is not recoverable: on the test catalog, rebuilding the database saved 11 MB although 739 MB showed as unused ([notes](../background/first-look-test-catalog.md)). It appears in Database Details only.
-- Findings are ranked by recoverable space. For history that is the steps LrC can clear, not the whole table.
+- Inherent data is not called bloat. "Purgeable" is always labeled an estimate.
+- Unused space inside pages is not purgeable: on the test catalog, rebuilding the database saved 11 MB although 739 MB showed as unused ([notes](../background/first-look-test-catalog.md)). It appears in Database Details only.
+- Findings are ranked by purgeable space. For history that is the steps LrC can clear, not the whole table.
 - Rows can overlap (a rejected photo also has history). Size totals count each byte once, by table. Cross-cutting findings such as rejected photos are listed but not added to totals.
 - Catalog space returns to disk only after Optimize Catalog.
 - Reconciliation: `dbstat` page sizes plus free pages should match the file size. Show any remainder as "Unclassified".
@@ -107,7 +107,7 @@ Select photos in Grid, right-click > Clear History Steps. LrC 16 also offers a s
 
 What this means for the design:
 
-- Estimate reclaimable bytes for both choices and show both. The bytes are those of the stored step text, which is less than the history table takes.
+- Estimate purgeable bytes for both choices and show both. The bytes are those of the stored step text, which is less than the history table takes.
 - No column marks the type of a step, so it is taken from the name. The Develop choice keeps steps whose names end with a date and time in parentheses, in any language. Measured for import, export, virtual copy and external edit steps; assumed for publish, print and tethered capture*.
 - If no step has such a name, the Develop choice is not estimated.
 - Advice says that "last" means newest, not current, and that clearing cannot be undone, so back up first.
@@ -142,10 +142,10 @@ How it is counted:
 - The analyzer reads the entries before the catalog, so an edit made during a run cannot make an entry look unreferenced.
 - An entry has one kind, taken from the field names that refer to it, in the order of the table above.
 - An entry counts in one folder: that of the first photo (lowest id) that refers to it. Unreferenced entries go under "Unknown folder".
-- Recoverable means referred to by no current settings, snapshot, before-settings or newest history step. That is the estimate for Clear All History Steps Except Last; the Develop choice is not estimated.
+- Purgeable means referred to by no current settings, snapshot, before-settings or newest history step. That is the estimate for Clear All History Steps Except Last; the Develop choice is not estimated.
 - Root folders whose names differ at most in case are shown by their full paths.
 
-On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory, and 432 MB of AI data was estimated recoverable.
+On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory, and 432 MB of AI data was estimated purgeable.
 
 | Level | Shows | Result |
 |---|---|---|
@@ -154,8 +154,8 @@ On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory
 | 3 | By folder, through the referring image | Go |
 | 4 | Unreferenced entries | Possible; almost none found on the test catalog |
 
-- Entries referenced only by history count toward what history cleanup can recover. This was confirmed on a scratch catalog: they were removed after history was cleared, the catalog optimized and LrC restarted.
-- Entries that current settings refer to are not recoverable by history cleanup, including unused Remove variations.
+- Entries referenced only by history count toward what history cleanup can purge. This was confirmed on a scratch catalog: they were removed after history was cleared, the catalog optimized and LrC restarted.
+- Entries that current settings refer to are not purgeable by history cleanup, including unused Remove variations.
 - Unreferenced entries may just be waiting for Optimize Catalog and a restart, so the advice for them is to do that.
 - Entries shared by several photos or history steps count once in totals.
 - Level 4 is reported as low confidence and never leads to deleting anything.
@@ -180,7 +180,7 @@ How it is counted:
 - 1:1 means the levels Discard 1:1 Previews removes: in a preview that has a full-size level, those above the first level that reaches the standard preview size. Measured on the scratch catalog with a standard size of 1440: from an 8192 photo, levels up to 2048 stayed and 4096 and 8192 went; from a 5184 photo, levels up to 2592 stayed and 5184 went.
 - `previews.db` stores `imageId` as a REAL.
 - A smart preview's original is online if the file exists at the catalog's path for it. The file is not opened.
-- Recoverable means 1:1 previews, smart previews with the original online, and previews of photos not in the catalog (low confidence: no way to remove those is known).
+- Purgeable means 1:1 previews, smart previews with the original online, and previews of photos not in the catalog (low confidence: no way to remove those is known).
 - `root-pixels.db` and `previews.db` belong to no folder.
 
 On the test catalog the whole analysis took 35 s with a peak of 129 MB of memory.
@@ -189,9 +189,9 @@ On the test catalog the whole analysis took 35 s with a peak of 129 MB of memory
 
 Edit history is summed over the folder tree as LrC shows it, from root folder down to subfolder.
 
-- Each folder shows its **total** (including subfolders) and its **own** photos: recoverable bytes, bytes per photo, history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
+- Each folder shows its **total** (including subfolders) and its **own** photos: purgeable bytes, bytes per photo, history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
 - Drill down by clicking a folder. Drill up with breadcrumbs or an "Up" control, back to all root folders.
-- Folders are ranked by recoverable bytes. Total size mostly follows photo count, so it is not the default order.
+- Folders are ranked by purgeable bytes. Total size mostly follows photo count, so it is not the default order.
 - A treemap or pie of the current folder's children sits above a sortable table. The folder's own photos appear as one entry, so the parts add up to the total.
 - A virtual copy counts in its master's folder. Photos with no resolvable folder go under "Unknown".
 - Folders come from `AgLibraryRootFolder`, `AgLibraryFolder` and `AgLibraryFile`, joined to `Adobe_images`*.
@@ -202,7 +202,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 
 One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the three largest findings.
 
-1. **Overview:** pie of the total footprint by group, estimated recoverable size, findings ranked by recoverable size.
+1. **Overview:** pie of the total footprint by group, estimated purgeable size, findings ranked by purgeable size.
 2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.
 3. **Edit history:** bytes and step counts, distribution of steps per photo, the folder rollup (section 10), capture years, and age of steps if recorded.
 4. **Previews:** standard, 1:1 and orphaned previews, and smart previews.

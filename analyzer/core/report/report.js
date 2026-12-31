@@ -52,8 +52,8 @@
     `catalog file last written ${when(data.catalog_modified)}, write-ahead log ${size(data.wal_bytes)}`;
   data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
 
-  const recoverable = data.findings.reduce((sum, f) => sum + (f.reclaimable_bytes || 0), 0);
-  [["Total on disk", size(data.total_bytes)], ["Recoverable, of what is estimated so far", size(recoverable)]].forEach(([label, value]) => {
+  const purgeable = data.findings.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
+  [["Total on disk", size(data.total_bytes)], ["Purgeable, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
     const box = element("div", label, "muted");
     const big = element("b", value);
     big.style.color = "var(--text)";
@@ -139,12 +139,12 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 
   const findings = $("findings");
-  findings.append(row(["Finding", "Size", "Recoverable", "Confidence", "What you can do"], [1, 2], true));
+  findings.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do"], [1, 2], true));
   data.findings.forEach((f) => {
     findings.append(row([
       f.title, size(f.bytes),
-      f.reclaimable_bytes === null ? "not estimated" : size(f.reclaimable_bytes),
-      f.reclaimable_bytes === null ? "" : f.confidence, f.advice,
+      f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
+      f.purgeable_bytes === null ? "" : f.confidence, f.advice,
     ], [1, 2]));
   });
 
@@ -246,7 +246,7 @@
       // The folder's own photos are one entry, so the parts add up to the total.
       if (own && sum(own.own) > 0 && list.length) {
         list.push({
-          name: "Photos in this folder", bytes: own.own, recoverable: own.own_recoverable, photos: own.own_photos,
+          name: "Photos in this folder", bytes: own.own, purgeable: own.own_purgeable, photos: own.own_photos,
           steps: own.own_steps, largest: own.own_largest,
         });
       }
@@ -343,13 +343,13 @@
       measure: inFolders,
       sortBy: 2,
       summary(totals) {
-        totals.append(row(["Kind", "Size", "Recoverable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+        totals.append(row(["Kind", "Size", "Purgeable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
         breakdown.kinds.forEach((k, i) => {
           if (!k.entries) return;
           const [id, title] = kinds[i];
           const label = title.replace(/^(AI|Previews): /, "");
           totals.append(row([
-            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.recoverable),
+            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.purgeable),
             count(k.entries), count(k.photos), count(k.folders),
           ], [1, 2, 3, 4, 5]));
         });
@@ -360,7 +360,7 @@
         return [
           ["Folder", (e) => e.name],
           ["Size", inFolders, size],
-          ["Recoverable", (e) => e.recoverable, size],
+          ["Purgeable", (e) => e.purgeable, size],
           ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
           ["Photos", (e) => e.photos, count],
         ];
@@ -374,30 +374,30 @@
     const unknown = () => "not estimated";
     return breakdown && {
       heading: "By folder, sized by what Clear All would remove",
-      measure: (e) => e.recoverable,
+      measure: (e) => e.purgeable,
       sortBy: 1,
       summary(totals) {
         const [both, allOnly, kept] = breakdown.kinds;
         const steps = both.entries + allOnly.entries + kept.entries;
         const bytes = both.bytes + allOnly.bytes + kept.bytes;
-        totals.append(row(["Clear History Steps choice", "Steps removed", "Recoverable", "Share of step data"], [1, 2, 3], true));
+        totals.append(row(["Clear History Steps choice", "Steps removed", "Purgeable", "Share of step data"], [1, 2, 3], true));
         totals.append(row([
           "All History Steps Except Last", count(both.entries + allOnly.entries),
-          size(both.recoverable + allOnly.recoverable), percent(both.recoverable + allOnly.recoverable, bytes),
+          size(both.purgeable + allOnly.purgeable), percent(both.purgeable + allOnly.purgeable, bytes),
         ], [1, 2, 3]));
         totals.append(row([
           "Develop History Steps Except Last", developKnown ? count(both.entries) : unknown(),
-          developKnown ? size(both.recoverable) : unknown(), developKnown ? percent(both.recoverable, bytes) : "",
+          developKnown ? size(both.purgeable) : unknown(), developKnown ? percent(both.purgeable, bytes) : "",
         ], [1, 2, 3]));
         totals.append(row(["All history now", `${count(steps)} steps`, size(bytes), ""], [1, 2, 3]));
       },
       columns(roots, open, listed) {
-        const share = (e) => percent(e.recoverable, sum(listed().map((x) => x.recoverable)));
+        const share = (e) => percent(e.purgeable, sum(listed().map((x) => x.purgeable)));
         return [
           ["Folder", (e) => e.name],
-          ["Clear All", (e) => e.recoverable, size],
+          ["Clear All", (e) => e.purgeable, size],
           ["Clear Develop", develop, developKnown ? size : unknown],
-          ["Share here", (e) => e.recoverable, (v) => share({ recoverable: v })],
+          ["Share here", (e) => e.purgeable, (v) => share({ purgeable: v })],
           ["History", inFolders, size],
           ["Steps", (e) => e.steps, count],
           ["Photos", (e) => e.photos, count],

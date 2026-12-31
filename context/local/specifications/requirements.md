@@ -4,7 +4,7 @@ Status: draft for review. Related: [system design](../designs/system-design.md),
 
 ## Purpose
 
-Show a Lightroom Classic (LrC) user where Lightroom's disk space goes and what they can get back. That covers the catalog file and everything stored beside it: AI data, previews, smart previews, other folders and backups. Findings are ranked by recoverable space, not size.
+Show a Lightroom Classic (LrC) user where Lightroom's disk space goes and what they can get back. That covers the catalog file and everything stored beside it: AI data, previews, smart previews, other folders and backups. Findings are ranked by purgeable space, not size.
 
 The folder is the finest level of detail. Per-photo findings and lists are excluded because they are unlikely to scale.
 
@@ -15,11 +15,11 @@ The folder is the finest level of detail. Per-photo findings and lists are exclu
 | G1 | One Library menu item runs the analysis from inside LrC. |
 | G2 | The analyzer also runs from the command line without LrC. |
 | G3 | Graphical report in the default browser, viewable offline. |
-| G4 | The report shows the total footprint, with findings ranked by recoverable space. Data that is a normal cost of each photo is not presented as recoverable. |
+| G4 | The report shows the total footprint, with findings ranked by purgeable space. Data that is a normal cost of each photo is not presented as purgeable. |
 | G5 | Overview pie chart with drill-down: group, bloat type, folder and subfolder. |
-| G6 | Each bloat type shows size, estimated recoverable size, confidence, the steps to take and their consequences for the workflow and data. |
+| G6 | Each bloat type shows size, estimated purgeable size, confidence, the steps to take and their consequences for the workflow and data. |
 | G7 | Edit history has its own page: bytes and steps by folder and capture year, and the distribution of steps per photo as counts. |
-| G8 | Edit history is summarized over the LrC folder tree, with drill-down and drill-up, showing recoverable size and size per photo. |
+| G8 | Edit history is summarized over the LrC folder tree, with drill-down and drill-up, showing purgeable size and size per photo. |
 | G9 | Previews and smart previews have their own page and are never counted as catalog bloat. |
 | G10 | Database Details view with per-table and per-index SQLite statistics and the SQL behind them. |
 | G11 | Choice of snapshot analysis (default) or live read-only analysis. |

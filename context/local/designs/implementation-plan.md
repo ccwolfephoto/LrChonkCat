@@ -122,7 +122,7 @@ The plugin dialog has three checkboxes, for the AI data, previews and history br
 
 - [ ] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
 - [ ] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
-- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the recoverable total leaves it out.
+- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the purgeable total leaves it out.
 
 Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
 
@@ -132,9 +132,9 @@ Exit: in all eight combinations, run from LrC, the footprint totals agree; a ski
 
 Much of this space is freed only by deleting something, such as history steps or previews, so "recoverable" and "reclaimable" promise too much. Both become "purgeable".
 
-- [ ] Report text and advice, release notes, README and install guide, where the word means freeing space.
-- [ ] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
-- [ ] Requirements, system design and interface documents. Background notes are dated records and stay as written.
+- [x] Report text and advice, release notes, README and install guide, where the word means freeing space.
+- [x] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
+- [x] Requirements, system design and interface documents. Background notes are dated records and stay as written.
 
 Exit: neither old word is left in the report, its output files or the user documents.
 

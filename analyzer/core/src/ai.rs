@@ -268,12 +268,12 @@ fn add_up(
         let used = uses.get(key);
         let kind = used.and_then(|u| u.kind).unwrap_or(UNREFERENCED);
         // Released by clearing all history but the newest step, or by Optimize.
-        let recoverable = match used {
+        let purgeable = match used {
             Some(u) if u.current || u.newest => 0,
             _ => bytes,
         };
         let images = used.map_or(&[][..], |u| &u.images);
-        tree.add(kind, bytes, recoverable, images)?;
+        tree.add(kind, bytes, purgeable, images)?;
     }
     Ok(tree.finish())
 }

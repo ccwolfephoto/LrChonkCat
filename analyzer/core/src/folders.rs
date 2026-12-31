@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 pub struct Kind {
     pub entries: u64,
     pub bytes: u64,
-    pub recoverable: u64,
+    pub purgeable: u64,
     pub photos: u64,
     pub folders: u64,
 }
@@ -21,8 +21,8 @@ pub struct Folder {
     /// Bytes by kind, including subfolders, and of this folder's own photos.
     pub bytes: Vec<u64>,
     pub own: Vec<u64>,
-    pub recoverable: u64,
-    pub own_recoverable: u64,
+    pub purgeable: u64,
+    pub own_purgeable: u64,
     pub photos: u64,
     pub own_photos: u64,
     /// History steps, and the most history of any one photo; 0 elsewhere.
@@ -46,7 +46,7 @@ impl Breakdown {
         let target = &mut self.kinds[into];
         target.entries += kind.entries;
         target.bytes += kind.bytes;
-        target.recoverable += kind.recoverable;
+        target.purgeable += kind.purgeable;
         target.photos = target.photos.max(kind.photos);
         target.folders = target.folders.max(kind.folders);
         for folder in &mut self.folders {
@@ -108,8 +108,8 @@ impl<'c> Tree<'c> {
                 parent,
                 bytes: vec![0; self.kinds.len()],
                 own: vec![0; self.kinds.len()],
-                recoverable: 0,
-                own_recoverable: 0,
+                purgeable: 0,
+                own_purgeable: 0,
                 photos: 0,
                 own_photos: 0,
                 steps: 0,
@@ -162,7 +162,7 @@ impl<'c> Tree<'c> {
         &mut self,
         kind: usize,
         bytes: u64,
-        recoverable: u64,
+        purgeable: u64,
         images: &[i64],
     ) -> rusqlite::Result<()> {
         let folder = match images.iter().min() {
@@ -171,9 +171,9 @@ impl<'c> Tree<'c> {
         };
         self.kinds[kind].entries += 1;
         self.kinds[kind].bytes += bytes;
-        self.kinds[kind].recoverable += recoverable;
+        self.kinds[kind].purgeable += purgeable;
         self.folders[folder].own[kind] += bytes;
-        self.folders[folder].own_recoverable += recoverable;
+        self.folders[folder].own_purgeable += purgeable;
         self.used_folders[kind].insert(folder);
         for &image in images {
             self.photos[kind].insert(image);
@@ -186,7 +186,7 @@ impl<'c> Tree<'c> {
     }
 
     /// Counts the history steps of one photo, given as a number and size for
-    /// each kind. Everything but the `kept` kind can be recovered.
+    /// each kind. Everything but the `kept` kind can be purged.
     pub fn add_history(
         &mut self,
         image: i64,
@@ -199,14 +199,14 @@ impl<'c> Tree<'c> {
             if count == 0 {
                 continue;
             }
-            let recoverable = if kind == kept { 0 } else { bytes };
+            let purgeable = if kind == kept { 0 } else { bytes };
             self.kinds[kind].entries += count;
             self.kinds[kind].bytes += bytes;
-            self.kinds[kind].recoverable += recoverable;
+            self.kinds[kind].purgeable += purgeable;
             self.photos[kind].insert(image);
             self.used_folders[kind].insert(folder);
             self.folders[folder].own[kind] += bytes;
-            self.folders[folder].own_recoverable += recoverable;
+            self.folders[folder].own_purgeable += purgeable;
             steps += count;
             total += bytes;
         }
@@ -248,7 +248,7 @@ impl<'c> Tree<'c> {
             for (sum, own) in folder.bytes.iter_mut().zip(&folder.own) {
                 *sum += own;
             }
-            folder.recoverable += folder.own_recoverable;
+            folder.purgeable += folder.own_purgeable;
             folder.photos += folder.own_photos;
             folder.steps += folder.own_steps;
             folder.largest = folder.largest.max(folder.own_largest);
@@ -257,7 +257,7 @@ impl<'c> Tree<'c> {
                 for (sum, add) in parent.bytes.iter_mut().zip(&folder.bytes) {
                     *sum += add;
                 }
-                parent.recoverable += folder.recoverable;
+                parent.purgeable += folder.purgeable;
                 parent.photos += folder.photos;
                 parent.steps += folder.steps;
                 parent.largest = parent.largest.max(folder.largest);

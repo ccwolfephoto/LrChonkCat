@@ -108,7 +108,7 @@ local function opened(seen)
     return #seen.commands == 2 and seen.commands[2]:find('^/usr/bin/open .*report%.html') ~= nil
 end
 
-local seen = menuItem { binary = true, status = '1\nok\n\n' }
+local seen = menuItem { binary = true, status = '2\nok\n\n' }
 assert(seen.title == 'LrChonkCat ' .. expected, 'unexpected title: ' .. tostring(seen.title))
 assert(seen.commands[1]:find("--catalog '/tmp/Test Catalog.lrcat'", 1, true), seen.commands[1])
 assert(opened(seen) and #seen.messages == 0, 'the report should open')
@@ -119,10 +119,10 @@ assert(#seen.commands == 0, 'closing the dialog should run nothing')
 seen = menuItem { binary = true, execute = function() return 137 end }
 assert(seen.messages[1].info:find('macOS may have blocked it', 1, true), 'blocked message')
 
-seen = menuItem { binary = true, status = '1\nno_space\nNot enough room.\n' }
+seen = menuItem { binary = true, status = '2\nno_space\nNot enough room.\n' }
 assert(seen.messages[1].info == 'Not enough room.' and not opened(seen), 'analyzer message')
 
-seen = menuItem { binary = true, status = '2\nok\n\n' }
+seen = menuItem { binary = true, status = '1\nok\n\n' }
 assert(seen.messages[1].info:find('do not match', 1, true), 'version message')
 
 seen = menuItem { binary = true, cancel = true }

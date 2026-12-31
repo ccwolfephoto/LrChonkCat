@@ -327,7 +327,7 @@ fn ai_data_is_split_by_kind_and_folder() {
         .map(|k| {
             (
                 k["bytes"].as_u64().unwrap(),
-                k["recoverable"].as_u64().unwrap(),
+                k["purgeable"].as_u64().unwrap(),
             )
         })
         .collect();
@@ -377,7 +377,7 @@ fn ai_data_is_split_by_kind_and_folder() {
     assert!(folders
         .iter()
         .all(|f| f["name"] != "Recitals" || total(f) == 0));
-    assert_eq!(named("Weddings")["recoverable"], 2_000);
+    assert_eq!(named("Weddings")["purgeable"], 2_000);
 }
 
 #[test]
@@ -502,7 +502,7 @@ fn previews_are_split_by_kind_and_folder() {
             .map(|k| {
                 (
                     k["bytes"].as_u64().unwrap(),
-                    k["recoverable"].as_u64().unwrap(),
+                    k["purgeable"].as_u64().unwrap(),
                 )
             })
             .collect();
@@ -543,8 +543,8 @@ fn previews_are_split_by_kind_and_folder() {
         let folders = report["previews"]["folders"].as_array().unwrap();
         let named = |name: &str| folders.iter().find(|f| f["name"] == name).unwrap();
         assert_eq!(named("June")["photos"], 1);
-        assert_eq!(named("June")["recoverable"], 2200);
-        assert_eq!(named("Recitals")["recoverable"], 0);
+        assert_eq!(named("June")["purgeable"], 2200);
+        assert_eq!(named("Recitals")["purgeable"], 0);
     }
 }
 
@@ -624,20 +624,20 @@ fn history_is_estimated_for_both_choices_by_folder() {
     // Develop removes 10 and 20; All also removes 1, 100, 2 (imports and the
     // newest develop step under an export).
     let kinds = &report["history"]["kinds"];
-    assert_eq!(kinds[0]["recoverable"], 30);
-    assert_eq!(kinds[1]["recoverable"], 103);
+    assert_eq!(kinds[0]["purgeable"], 30);
+    assert_eq!(kinds[1]["purgeable"], 103);
     assert_eq!(kinds[2]["bytes"], 1000 + 200 + 4);
     assert_eq!(report["history_develop_known"], true);
 
     let year = folder(&report, "2020");
-    assert_eq!(year["recoverable"], 133);
-    assert_eq!(year["own_recoverable"], 111);
+    assert_eq!(year["purgeable"], 133);
+    assert_eq!(year["own_purgeable"], 111);
     assert_eq!(year["steps"], 7);
     assert_eq!(year["photos"], 2);
     assert_eq!(year["largest"], 1111);
     let june = folder(&report, "June");
-    assert_eq!(june["recoverable"], 22);
-    assert_eq!(folder(&report, "Pictures")["recoverable"], 133);
+    assert_eq!(june["purgeable"], 22);
+    assert_eq!(folder(&report, "Pictures")["purgeable"], 133);
     assert_eq!(
         folder(&report, "Pictures")["bytes"],
         serde_json::json!([30, 103, 1204])
@@ -649,7 +649,7 @@ fn history_is_estimated_for_both_choices_by_folder() {
         .iter()
         .find(|f| f["finding_id"] == "develop_history")
         .unwrap();
-    assert_eq!(finding["reclaimable_bytes"], 133);
+    assert_eq!(finding["purgeable_bytes"], 133);
     assert_eq!(finding["photo_count"], 3);
     let advice = finding["advice"].as_str().unwrap();
     assert!(
@@ -673,11 +673,8 @@ fn the_develop_choice_is_not_guessed_without_a_dated_step() {
     let report = report(&options.out);
 
     assert_eq!(report["history_develop_known"], false);
-    assert_eq!(report["history"]["kinds"][0]["recoverable"], 0);
-    assert_eq!(
-        report["history"]["kinds"][1]["recoverable"],
-        1 + 10 + 2 + 20
-    );
+    assert_eq!(report["history"]["kinds"][0]["purgeable"], 0);
+    assert_eq!(report["history"]["kinds"][1]["purgeable"], 1 + 10 + 2 + 20);
 }
 
 #[test]
@@ -713,15 +710,12 @@ fn history_of_twenty_thousand_photos_adds_up() {
     let folders = report["history"]["folders"].as_array().unwrap();
     for (at, parent) in folders.iter().enumerate() {
         let children = folders.iter().filter(|f| f["parent"] == at);
-        let below: u64 = children.map(|f| f["recoverable"].as_u64().unwrap()).sum();
+        let below: u64 = children.map(|f| f["purgeable"].as_u64().unwrap()).sum();
         assert_eq!(
-            parent["recoverable"].as_u64().unwrap(),
-            below + parent["own_recoverable"].as_u64().unwrap()
+            parent["purgeable"].as_u64().unwrap(),
+            below + parent["own_purgeable"].as_u64().unwrap()
         );
     }
     assert_eq!(folder(&report, "Pictures")["photos"], 20000);
-    assert_eq!(
-        folder(&report, "Pictures")["recoverable"],
-        133 + 19997 * 200
-    );
+    assert_eq!(folder(&report, "Pictures")["purgeable"], 133 + 19997 * 200);
 }
