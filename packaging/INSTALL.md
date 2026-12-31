@@ -19,10 +19,11 @@ The analyzer is not signed with an Apple Developer ID or notarized, so macOS may
 
 **Open Anyway:**
 
-1. Run **Analyze Catalog Size** once, so that macOS blocks the analyzer. Dismiss the warning without moving anything to the Trash.
+1. Run **Analyze Catalog Size** once. macOS says that it could not verify that “chonkcat” is free of malware. Click **Done**, not **Move to Trash**.
 2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
-3. Next to the message about the blocked program, click **Open Anyway**, and confirm.
-4. Run **Analyze Catalog Size** again. If a warning appears, click **Open**.
+3. Next to the message about `chonkcat`, click **Open Anyway**.
+4. Confirm when asked again, then authenticate with your password or Touch ID.
+5. Run **Analyze Catalog Size** again.
 
 **If there is no Open Anyway button**, remove the download mark from the plugin folder. In Terminal, type the following with a space at the end, drag `LrChonkCat.lrplugin` onto the window, and press Return:
 

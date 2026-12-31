@@ -23,3 +23,7 @@ Run from the plugin on the test catalog (LrC 16.1, snapshot mode): finished in 1
 Live mode and cancel also work in LrC. Error messages from `status.txt` have only been checked with stand-ins.
 
 A newly added Lua file gave "Could not load toolkit script" until LrC was restarted.
+
+## Downloaded zip
+
+The CI-built universal zip (`0.1.0-5fde139`), downloaded in a browser and run from LrC: macOS refused to run `chonkcat` ("Apple could not verify…"). **Open Anyway** appeared under Privacy & Security, followed by a second confirmation and authentication, after which the report opened. The install guide now says so. The Terminal command was not needed and has not been tried.

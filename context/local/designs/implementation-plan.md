@@ -59,9 +59,9 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
 - [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
 - [ ] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
-- [ ] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
+- [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
-Status: built and checked outside LrC ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and opens the report. Still to do: paths with spaces and non-ASCII characters in LrC, a catalog on an external drive, Safari and Edge, a fresh Mac, and the universal build in CI. CI installs both targets; the development Mac still has only Apple silicon.
+Status: built and checked outside LrC ([results](../background/phase-3-checks.md)). It runs from LrC on the test catalog and opens the report. Still to do: paths with spaces and non-ASCII characters in LrC, a catalog on an external drive, Safari and Edge, a fresh Mac, The universal build is made in CI, which installs both targets; the development Mac still has only Apple silicon. A browser-downloaded zip runs on the development Mac after **Open Anyway**.
 
 Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run with `sqlite3`; category totals reconcile with file sizes; read-only checks pass; the report opens offline in Safari, Chrome and Edge; a browser-downloaded zip runs on a fresh Mac by following the install guide.
 
