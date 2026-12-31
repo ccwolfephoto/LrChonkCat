@@ -3,3 +3,5 @@ context/reference-repos/**
 var/**
 .DS_Store
 spikes/**/target/
+dist/
+__pycache__/

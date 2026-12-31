@@ -13,5 +13,6 @@ return {
         },
     },
 
-    VERSION = { major = 0, minor = 1, revision = 0 },
+    -- Replaced by scripts/package.py; release versions come from the Git tag.
+    VERSION = { major = 0, minor = 0, revision = 0, build = 'source' },
 }

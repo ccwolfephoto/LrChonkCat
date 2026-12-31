@@ -208,6 +208,7 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 - macOS: universal binary (`lipo`), Developer ID signing and notarization, which needs a paid Apple Developer account. Without it Gatekeeper blocks downloaded copies. The account exists; a Developer ID Application certificate still has to be created, for Phase 3, when the first binary is built. Not a blocker.
 - Windows: x64 build. Signing is optional at first; SmartScreen or antivirus warnings are possible.
 - GitHub Actions builds both and packages one plugin zip with third-party license notices.
+- A tag `vX.Y.Z` on `main` publishes that zip as a GitHub Release; the tag is the only source of the version.
 
 ## 14. Open questions
 
