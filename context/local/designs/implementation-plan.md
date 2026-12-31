@@ -57,7 +57,7 @@ A thin version from end to end: the plugin starts the analyzer, which measures t
 - [x] File and folder sizes, `dbstat` statistics by category, `report.json`, `tables.csv`, status, progress, cancel.
 - [x] Report: overview pie by group and type, and the advanced table view with its SQL.
 - [x] Plugin: mode choice, launch, progress and cancel; open the report; show errors from `status.txt`.
-- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 11.
+- [x] CI builds of the macOS binary (universal), ad-hoc signed after `lipo` (Apple silicon does not run unsigned code). Developer ID signing and notarization are Phase 10.
 - [x] When the analyzer does not start, the plugin says that macOS may have blocked it and points to the install guide.
 - [x] Test a browser-downloaded zip, which macOS quarantines: record what is blocked and whether **Open Anyway** appears when LrC starts the analyzer; correct the [install guide](../../../packaging/INSTALL.md) to match.
 
@@ -99,33 +99,96 @@ Exit: parts add up to the folder sizes, with any remainder shown; spot checks ag
 
 Exit met: parts add up on the test and scratch catalogs, and the levels counted as 1:1 are the ones LrC removed when discarding them on the scratch catalog.
 
-## Phase 7: catalog and history by folder
+## Phase 7: purgeable history
 
-- [ ] Folder-level findings with advice, `findings.csv`, `folders.csv`.
-- [ ] Edit history page, with recoverable space and size per photo.
-- [ ] Folder rollup with drill-down and drill-up.
-- [ ] Redacted mode.
+Shows how much edit history can be purged and in which folders, so the user can decide whether cleaning is worth it and where. The user purges in LrC; the tool only reports.
 
-Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; spot checks against LrC agree; completes on a 20,000-image test catalog within target.
+- [ ] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
+- [ ] "History" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
+- [ ] The develop history finding gets the estimates and its advice.
+- [ ] `--redact` covers the new page.
 
-## Phase 8: collections
+Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; the estimates match what LrC removes on the scratch catalog; completes on a 20,000-image test catalog within target.
 
-- [ ] Results dialog listing finding categories.
-- [ ] CSV parser; chunked collection creation from the largest N folders per finding.
-- [ ] Check that catalog folder paths work with `getFolderByPath`.
+## Phase 8: UI tweaks
 
-Exit: a collection holds the photos of the chosen folders.
+Changes to the plugin dialog and report, made once all the data is collected, so they cover the history page too.
 
-## Phase 9: folder picker
+### Choose what to analyze
 
-Lets the user choose which folders to collect, such as one shoot, instead of only the largest N.
+The plugin dialog has three checkboxes, for the AI data, previews and history breakdowns. All are checked the first time, and the choice is remembered.
 
-- [ ] Folder picker in the results dialog, with an option to include subfolders.
-- [ ] Show each folder's photo count and size for the chosen finding, from `folders.csv`.
+- [ ] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
+- [ ] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
+- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the recoverable total leaves it out.
 
-Exit: the collection holds exactly the chosen folders' photos; the picker stays responsive on a 20,000-image test catalog.
+Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
 
-## Phase 10: Windows support
+Exit: in all eight combinations, run from LrC, the footprint totals agree; a skipped breakdown has no tab; its store or database is not opened or copied, and skipped history queries do not run.
+
+### Say "purgeable"
+
+Much of this space is freed only by deleting something, such as history steps or previews, so "recoverable" and "reclaimable" promise too much. Both become "purgeable".
+
+- [ ] Report text and advice, release notes, README and install guide, where the word means freeing space.
+- [ ] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
+- [ ] Requirements, system design and interface documents. Background notes are dated records and stay as written.
+
+Exit: neither old word is left in the report, its output files or the user documents.
+
+### Consequences of each finding
+
+The findings table gets a "Consequences" column. "What you can do" holds only the steps to take. "Consequences" says what taking them means for the workflow and the data: what is lost, whether it can be rebuilt and at what cost, and what stops working until then.
+
+- [ ] Split the text of every finding in two, including the findings used when there is no breakdown.
+- [ ] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
+- [ ] Check each consequence in LrC on the scratch catalog, or say in the text that it is not certain.
+- [ ] Where there is nothing to do, say so, and leave no consequence implied.
+
+Each consequence starts with an emoji and a short label for how serious it is, so that color is not the only signal:
+
+| Mark | Meaning | Example |
+|---|---|---|
+| ⚪ None | Nothing to do, or nothing changes | Core photo records |
+| 🟢 Minor | Lightroom rebuilds it by itself, with at most a short wait | Discarding 1:1 previews |
+| 🟡 Moderate | Can be rebuilt, but takes real time, effort or connected drives, or limits work until then | Discarding smart previews of offline originals |
+| 🔴 Permanent | Something is lost for good | Clearing history steps |
+
+- [ ] Grade every finding by its worst outcome, taking the higher grade when unsure.
+- [ ] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
+
+Exit: every finding has steps and consequences; no consequence text is left among the steps; the table is readable at a laptop's window width.
+
+### Tabs
+
+```
+📊 Overview | 📋 Findings | 📁 AI Data | 📁 Previews | 📁 History | 🗃️ Database Details
+```
+
+- [ ] Rename the tabs and add the icons, hidden from screen readers.
+- [ ] Move the findings table to its own Findings tab. Overview keeps the three largest findings, with a link to the rest.
+- [ ] Use the new names in the README and install guide.
+
+Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
+
+### README
+
+A rewrite for someone who has never seen the tool, ready for release. Done last in the phase, so that it shows the finished report.
+
+- [ ] What the tool does and why to use it; that it is read-only; how to install and run it; how to read each tab; what purging costs; supported versions and known limits. Development notes go after all of that.
+- [ ] Install steps in full, in the README itself:
+  - download the plugin zip from the GitHub Releases page;
+  - unzip it and keep the folder somewhere permanent, since LrC runs the plugin from there;
+  - add it in LrC's Plug-in Manager and run it from the Library menu;
+  - say that the analyzer is unsigned (not notarized by Apple), so macOS blocks it the first time, and give the security exception: **Open Anyway** in System Settings > Privacy & Security, then confirm and authenticate. Include the Terminal fallback for when that button is missing, and warn to allow only a zip from the Releases page.
+- [ ] Keep these steps in agreement with the [install guide](../../../packaging/INSTALL.md), which ships in the zip.
+- [ ] Replace the early-development status and planned features with what the tool does.
+- [ ] Screenshots of the plugin dialog and the report, taken from the test catalog, with `--redact` for report pages. No photos appear in them.
+- [ ] The user approves every screenshot before it is committed, and again if it is retaken. Drafts stay in `var/`, which Git ignores. The repository is public, so a pushed image is hard to withdraw.
+
+Exit: a new user can install and run the tool from the README and the install guide alone; every committed screenshot has the user's approval.
+
+## Phase 9: Windows support
 
 Until this phase, only macOS is supported. Code in earlier phases avoids macOS-only assumptions, such as path separators and shell quoting, where that costs little.
 
@@ -136,7 +199,6 @@ Possible there without LrC, and at any earlier time: build the program, confirm 
 - [ ] Plugin launch check and running the analyzer from LrC, with spaces and non-ASCII paths.
 - [ ] Snapshot and live reads of an open catalog, given that SQLite's locks are mandatory on Windows.
 - [ ] Build the x64 binary in CI (MSVC) and confirm `dbstat` works.
-- [ ] Check catalog folder paths with `getFolderByPath`, and collection creation.
 - [ ] Windows install notes; decide on signing.
 
 Exit: the earlier phases' exit criteria are met on Windows.
@@ -149,13 +211,13 @@ Exit: the earlier phases' exit criteria are met on Windows.
 - WAL fixture with uncheckpointed data: snapshot mode sees it, live mode reports it as pending.
 - Manual LrC checklist per supported platform, including paths with spaces and non-ASCII characters.
 
-## Phase 11: signing and notarization
+## Phase 10: signing and notarization
 
 Postponed: a Developer ID Application certificate cannot be created because of a misconfiguration of the Apple developer account. Until then, users allow the analyzer by hand.
 
 Needs from the user: the account fixed, and the certificate and notarization credentials added to GitHub as secrets.
 
 - [ ] Sign with Developer ID and notarize the macOS binary in CI.
-- [ ] Remove the Open Anyway steps from the install guide.
+- [ ] Remove the unsigned notice and Open Anyway steps from the install guide and README.
 
 Exit: a browser-downloaded zip runs with no security override.

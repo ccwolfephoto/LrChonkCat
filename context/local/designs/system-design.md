@@ -4,7 +4,7 @@ Status: draft for review. Related: [requirements](../specifications/requirements
 
 Statements marked **(unverified)** or `*` are assumptions not yet tested.
 
-macOS comes first. Windows support is Phase 10, and the Windows notes below apply then.
+macOS comes first. Windows support is Phase 9, and the Windows notes below apply then.
 
 ## 1. Architecture
 
@@ -17,12 +17,12 @@ Lightroom Classic
        │ writes a run folder: report.html, CSV, JSON, status
        ▼
   ├─ browser opens report.html
-  └─ later: plugin reads the CSV files and creates collections
+  └─ plugin reads status.txt and progress.txt
 ```
 
 | Part | Location | Role |
 |---|---|---|
-| Plugin | `plugin/LrChonkCat.lrplugin/` | Menu, launch, progress, dialog, collections. Binaries in `bin/macos/` and `bin/windows/`. |
+| Plugin | `plugin/LrChonkCat.lrplugin/` | Menu, launch, progress, dialog. Binaries in `bin/macos/` and `bin/windows/`. |
 | Core library | `analyzer/core/` | Catalog access, sizes, attribution, findings, report |
 | CLI | `analyzer/cli/` | Argument handling around the core, so a Tauri shell could reuse the core later |
 
@@ -36,23 +36,16 @@ Crates: `rusqlite` with the `bundled` feature, which compiles SQLite with `dbsta
 | Language | Rust | Go: easier to learn, but `dbstat` support needs checking and a later Tauri window fits less well. Python: needs an interpreter, especially on Windows. |
 | UI | Static HTML report | Tauri: more build and packaging work, plus a channel back to the plugin. LrView: poor graphics. |
 | Charts | Vendored ECharts 6.1.0, inlined | CDN: breaks offline use and P1 |
-| Plugin data format | CSV | JSON: the SDK has no documented parser. Generated Lua: means evaluating output. |
+| Data files | CSV and JSON for the user and tools; two small text files for the plugin | JSON for the plugin: the SDK has no documented parser. Generated Lua: means evaluating output. |
 
 ## 3. Flow
 
 1. The user picks Library > Plug-in Extras > "Analyze Catalog Size" (`LrLibraryMenuItems`, as in the SDK sample `helloworld.lrdevplugin`).
-2. A dialog offers snapshot or live mode, remembered in `LrPrefs`.
+2. A dialog offers snapshot or live mode, remembered in `LrPrefs`. From Phase 8 it also has checkboxes for the AI data, previews and history breakdowns, checked the first time and remembered. A skipped breakdown keeps its size in the footprint.
 3. The plugin runs the analyzer with `LrTasks.execute` in an async task and shows progress from `progress.txt`.
 4. The plugin opens `report.html`.
 
-Added later (Phase 8):
-
-5. The plugin lists the finding categories with checkboxes. For each chosen finding the user sets how many of its largest folders to collect (default 10).
-6. The plugin looks up each folder with `catalog:getFolderByPath`, takes its own photos with `folder:getPhotos(false)`, creates the `ChonkCat` collection set and one collection per finding (`canReturnPrior=true`), and adds photos in chunks. Each chunk has its own `withWriteAccessDo`, with a cancellable `LrProgressScope` and `LrTasks.yield`.
-
-A collection holds **all** photos in the chosen folders, including ones that contribute little. Folders not found are skipped and counted.
-
-Open choice: a rerun adds to an existing collection. Whether to empty it first is to be decided in Phase 8.
+The tool is read-only: the plugin changes nothing in the catalog. The user acts on the report in LrC, for example by selecting a folder and clearing its history.
 
 ## 4. Reading the catalog
 
@@ -97,7 +90,7 @@ Live mode has two limits, both shown to the user:
 Rules:
 
 - Inherent data is not called bloat. "Reclaimable" is always labeled an estimate.
-- Unused space inside pages is not recoverable: on the test catalog, rebuilding the database saved 11 MB although 739 MB showed as unused ([notes](../background/first-look-test-catalog.md)). It appears in the advanced view only.
+- Unused space inside pages is not recoverable: on the test catalog, rebuilding the database saved 11 MB although 739 MB showed as unused ([notes](../background/first-look-test-catalog.md)). It appears in Database Details only.
 - Findings are ranked by recoverable space. For history that is the steps LrC can clear, not the whole table.
 - Rows can overlap (a rejected photo also has history). Size totals count each byte once, by table. Cross-cutting findings such as rejected photos are listed but not added to totals.
 - Catalog space returns to disk only after Optimize Catalog.
@@ -205,13 +198,13 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 
 ## 11. Report
 
-One self-contained HTML file with data, CSS and chart library inlined.
+One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the three largest findings.
 
 1. **Overview:** pie of the total footprint by group, estimated recoverable size, findings ranked by recoverable size.
 2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.
 3. **Edit history:** bytes and step counts, distribution of steps per photo, the folder rollup (section 10), capture years, and age of steps if recorded.
 4. **Previews:** standard, 1:1 and orphaned previews, and smart previews.
-5. **Advanced:** sortable table of every table and index (category, rows, pages, total, payload, unused bytes, average row size, percent of file) with the SQL used, plus page size, freelist count and journal mode.
+5. **Database Details:** sortable table of every table and index (category, rows, pages, total, payload, unused bytes, average row size, percent of file) with the SQL used, plus page size, freelist count and journal mode.
 
 All drill-down data is aggregated by folder, so the file grows with the number of folders, not photos.
 
@@ -222,17 +215,17 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 | 1 | Copying an open catalog fails, especially on Windows, where SQLite's locks are mandatory | Try live mode, which should skip the locked byte page **(unverified)**; else analyze the latest backup zip, or run the CLI with LrC closed |
 | 2 | The undocumented schema changes between LrC versions | Degrade to table sizes; record tested versions |
 | 3 | The newest SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK behavior may differ | Test plugin calls and schema on LrC 16.1; check for undocumented functions before calling them |
-| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 10 |
+| 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 9 |
 | 5 | Unsigned binaries are blocked or flagged | See distribution |
 
 ## 13. Distribution
 
-- macOS: universal binary (`lipo`), ad-hoc signed. Developer ID signing and notarization are postponed to Phase 11, because a misconfiguration of the Apple developer account prevents creating the certificate. Until then macOS blocks or may block the downloaded binary, and the install guide explains how to allow it.
+- macOS: universal binary (`lipo`), ad-hoc signed. Developer ID signing and notarization are postponed to Phase 10, because a misconfiguration of the Apple developer account prevents creating the certificate. Until then macOS blocks or may block the downloaded binary, and the install guide explains how to allow it.
 - Windows: x64 build. Signing is optional at first; SmartScreen or antivirus warnings are possible.
 - GitHub Actions builds both and packages one plugin zip with third-party license notices.
 - A tag `vX.Y.Z` on `main` publishes that zip as a GitHub Release; the tag is the only source of the version.
 
 ## 14. Open questions
 
-- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 10)?
+- Can LrC be installed on the Windows machine under the existing subscription (needed in Phase 9)?
 - Can unused Remove variations be discarded while the Remove stays applied?

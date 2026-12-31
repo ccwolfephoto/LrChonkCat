@@ -10,6 +10,9 @@ chonkcat analyze --catalog <path.lrcat> --out <run-dir>
                  [--backups-dir <path>]    default: "Backups" beside the catalog
                  [--redact]                replace paths and names in report files
                  [--verify]                run quick_check (slow)
+                 [--skip-ai-data]          no AI data breakdown (Phase 8)
+                 [--skip-previews]         no previews or smart previews breakdown (Phase 8)
+                 [--skip-history]          no history breakdown (Phase 8)
 ```
 
 `<run-dir>` is a new or empty folder for each run, outside the catalog folder. It may already hold `cancel`.
@@ -38,8 +41,7 @@ The plugin treats a missing `status.txt` as `internal`.
 | `status.txt` | plugin | Line 1: format version. Line 2: code. Line 3: message. Written last. |
 | `progress.txt` | plugin | One line: `<percent> <phase>`. Replaced atomically. |
 | `cancel` | analyzer | Created by the plugin to request a stop |
-| `findings.csv` | user; plugin from Phase 8 | One row per finding category |
-| `folders.csv` | user; plugin from Phase 8 | One row per finding and folder. Written from Phase 7. |
+| `findings.csv` | user | One row per finding category |
 | `tables.csv` | user | Per-table and per-index statistics |
 | `report.html` | user | The report: aggregates by type and folder |
 | `report.json` | tools | The report data, including `format_version` |
@@ -48,7 +50,7 @@ The plugin refuses a run whose format version it does not know. That version cov
 
 ## CSV rules
 
-RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when needed. Sizes are integer bytes. The plugin reads files with `LrFileUtils.readFile`, which the SDK recommends over `io` for non-ASCII paths, and its parser must handle quoted fields with commas, quotes and line breaks.
+RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when needed. Sizes are integer bytes. The plugin reads no CSV file; it reads `status.txt` and `progress.txt` with `LrFileUtils.readFile`, which the SDK recommends over `io` for non-ASCII paths.
 
 ### findings.csv
 
@@ -62,26 +64,17 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `bytes` | Space used |
 | `reclaimable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
-| `advice` | What the user can do |
+| `advice` | Steps the user can take |
+| `consequences` | What those steps mean for the workflow and data (Phase 8) |
+| `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` (Phase 8) |
 
-AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind, ahead of `folders.csv`.
+AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind.
 
 Previews have `preview_standard`, `preview_full` (1:1), `preview_orphaned`, `preview_other`, `preview_root_pixels` and `preview_database`, which add up to `Previews.lrdata`. Smart previews have `smart_online`, `smart_offline`, `smart_orphaned` and `smart_other`, which add up to `Smart Previews.lrdata`. Without a breakdown there are the findings `previews` and `smart_previews`.
 
 In `report.json`, `ai` and `previews` each hold `kinds` and a `folders` tree, and are null without a breakdown. A note gives the reason, except in a redacted report.
 
-### folders.csv
-
-| Column | Meaning |
-|---|---|
-| `finding_id` | Matches `findings.csv` |
-| `folder_path` | Absolute folder path as stored in the catalog*, for `catalog:getFolderByPath` |
-| `photo_count` | Affected photos directly in the folder |
-| `bytes` | Space for those photos, excluding subfolders |
-| `reclaimable_bytes` | Estimate of what can be recovered; empty if unknown |
-| `max_photo_bytes` | Largest single photo's share |
-
-Rows are grouped by finding, most recoverable first, then largest. No row describes a single photo. `--redact` does not apply to this file, because the plugin needs real paths, so it is not for sharing.
+A skipped breakdown gives the same single findings (`ai_data`, or `previews` and `smart_previews`). A skipped history breakdown leaves the `develop_history` finding with its size and no estimates. The report says what was not chosen, also when redacted.
 
 ### tables.csv
 
