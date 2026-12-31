@@ -22,7 +22,7 @@ Keys appear as values of settings fields in develop settings, history, snapshots
 | `MaskDigest`, `pm_patch_mask` | 5,064 | 110 | Masks |
 | `CompressedSettings` and others | about 370 | 35 | Settings and depth tables |
 
-- Every entry of the two large value types is referenced. One small entry of the others is not.
+- Every entry of the two large value types is referenced. 99 small settings entries (31 KB in all) are not, besides RocksDB's own entry.
 - "Denoise output" rests on co-occurrence: `Denoise` is in 99% of the settings rows holding `OriginalInstanceDigest`, and in no others.
 - Referenced only by history: 1,444 entries, 412 MB. Clearing that history releases them (see the scratch catalog test).
 - 19,060 entries belong to one image; 1,594 are shared by two or more.

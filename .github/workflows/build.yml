@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_INCREMENTAL: 0 # incremental files would only bloat the cache
+
 jobs:
   build:
     runs-on: macos-latest
@@ -22,6 +25,18 @@ jobs:
         run: |
           brew install luajit luacheck
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Identify the compiler
+        id: rust
+        run: echo "version=$(rustc -V | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      # RocksDB takes many minutes to compile. A run can use caches from its own
+      # branch and from main, so runs on main are what keep pull requests fast.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            analyzer/target
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('analyzer/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-
       - name: Lint and test
         run: ./scripts/check.sh
       - name: Build the universal analyzer
@@ -47,6 +62,18 @@ jobs:
           fetch-depth: 0
       - name: Check that the tag is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Identify the compiler
+        id: rust
+        run: echo "version=$(rustc -V | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      # RocksDB takes many minutes to compile. A run can use caches from its own
+      # branch and from main, so runs on main are what keep pull requests fast.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            analyzer/target
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('analyzer/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-
       - name: Build the universal analyzer
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin

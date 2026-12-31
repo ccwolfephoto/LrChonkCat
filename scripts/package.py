@@ -76,8 +76,14 @@ def third_party_notices():
     section("Apache ECharts (Apache-2.0), in the report", CHARTS)
     for crate in sorted(metadata["packages"], key=lambda p: p["name"]):
         if crate["id"] in used and crate["source"]:
-            section(f"{crate['name']} {crate['version']} ({crate['license']})",
-                    pathlib.Path(crate["manifest_path"]).parent)
+            folder = pathlib.Path(crate["manifest_path"]).parent
+            section(f"{crate['name']} {crate['version']} ({crate['license']})", folder)
+            # This crate compiles RocksDB, whose licenses are a folder down.
+            # We take it under Apache-2.0, not the GPL also offered.
+            if crate["name"] == "librocksdb-sys":
+                texts = [f"--- {name} ---\n{(folder / 'rocksdb' / name).read_text(encoding='utf-8')}"
+                         for name in ("LICENSE.Apache", "LICENSE.leveldb")]
+                sections.append("\n".join([f"{'=' * 70}\nRocksDB (Apache-2.0)\n", *texts]))
     return "\n".join(sections)
 
 

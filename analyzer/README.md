@@ -2,7 +2,11 @@
 
 The Rust program behind the plugin. Its command line and output files are described in the [interface](../context/local/interfaces/plugin-analyzer.md).
 
+Building needs `libclang`, for the RocksDB bindings. On macOS it comes with Apple's developer tools; point `cargo` at it once per shell, from the top of the repository (the build scripts do this themselves). The first build compiles RocksDB and takes a few minutes.
+
 ```sh
+. scripts/rust-env.sh
+cd analyzer
 cargo run --release -- analyze --catalog /path/to/My.lrcat --out /tmp/report --mode live
 open /tmp/report/report.html
 ```
@@ -35,6 +39,7 @@ open /tmp/report/report.html
 | `core/src/snapshot.rs` | The temporary copy |
 | `core/src/db.rs` | Table statistics, in snapshot or live mode |
 | `core/src/disk.rs` | Folder sizes |
+| `core/src/ai.rs` | AI data in `.lrcat-data`, by kind and folder |
 | `core/src/report.rs` | Findings and result files |
 | `core/src/run_dir.rs` | Status, progress and cancel |
 | `core/report/` | The report page and the bundled [ECharts](https://echarts.apache.org/) |

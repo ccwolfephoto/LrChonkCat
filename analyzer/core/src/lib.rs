@@ -1,6 +1,7 @@
 //! Analyzes a Lightroom Classic catalog without ever writing to it.
 //! The command line and the output files are described in
 //! `context/local/interfaces/plugin-analyzer.md`.
+mod ai;
 mod db;
 mod disk;
 mod error;
@@ -52,14 +53,24 @@ fn analyze(options: &Options, catalog: &Path, run_dir: &RunDir) -> Result<&'stat
     db::check_header(catalog)?;
     snapshot::remove_leftovers(catalog);
 
+    // Read before the catalog, so an edit made meanwhile cannot leave an entry
+    // looking unreferenced.
+    let mut data = catalog.as_os_str().to_owned();
+    data.push("-data");
+    run_dir.progress(3, "Reading AI data")?;
+    let store = ai::read_store(Path::new(&data), run_dir)?;
+
     let (database, unstable) = match options.mode {
         Mode::Snapshot => {
             run_dir.progress(5, "Copying the catalog")?;
             // The copy is deleted when `copy` goes out of scope, whatever happens.
             let copy = snapshot::Snapshot::take(catalog, run_dir, ATTEMPTS)?;
-            (db::read_copy(copy.path(), options.verify, run_dir)?, false)
+            (
+                db::read_copy(copy.path(), store.as_ref(), options.verify, run_dir)?,
+                false,
+            )
         }
-        Mode::Live => db::read_live(catalog, options.verify, run_dir, ATTEMPTS)?,
+        Mode::Live => db::read_live(catalog, store.as_ref(), options.verify, run_dir, ATTEMPTS)?,
     };
 
     run_dir.progress(92, "Measuring folders")?;
@@ -73,7 +84,7 @@ fn analyze(options: &Options, catalog: &Path, run_dir: &RunDir) -> Result<&'stat
     } else {
         "ok"
     };
-    report::write(options, catalog, &database, &disk, unstable, run_dir)?;
+    report::write(options, catalog, database, &disk, unstable, run_dir)?;
     run_dir.progress(100, "Done")?;
     Ok(status)
 }

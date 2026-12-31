@@ -57,12 +57,16 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `finding_id` | Stable identifier, such as `develop_history` |
 | `kind` | Group: `catalog`, `wal`, `ai_data`, `previews`, `smart_previews`, `other`, `backups` |
 | `title` | Display name |
-| `folder_count` | Folders listed in `folders.csv`; 0 if none |
+| `folder_count` | Folders affected; 0 if not applicable |
 | `photo_count` | Number of photos affected; 0 if not applicable |
 | `bytes` | Space used |
 | `reclaimable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
 | `advice` | What the user can do |
+
+AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind, ahead of `folders.csv`.
+
+In `report.json`, `ai` holds `kinds` and the `folders` tree; it is null without a breakdown.
 
 ### folders.csv
 

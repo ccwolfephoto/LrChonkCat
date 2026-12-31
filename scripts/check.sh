@@ -3,6 +3,7 @@
 # Needs: Rust, python3, sqlite3, and brew install luajit luacheck
 set -eu
 cd "$(dirname "$0")/.."
+. scripts/rust-env.sh
 
 manifest=analyzer/Cargo.toml
 cargo fmt --manifest-path "$manifest" --all --check

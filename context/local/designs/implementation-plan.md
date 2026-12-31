@@ -83,10 +83,12 @@ Exit: time and memory targets; schema and timing notes in `context/local/backgro
 
 As deep as Phase 1 showed to be possible.
 
-- [ ] Sizes by kind of AI data, then by folder.
-- [ ] AI data page in the report, with drill-down.
+- [x] Sizes by kind of AI data, then by folder.
+- [x] AI data page in the report, with drill-down.
 
 Exit: parts add up to the size of `.lrcat-data`, with any remainder shown; reading writes nothing to it.
+
+Exit met on the test catalog. Entry counts by kind match the Phase 1 spike tools.
 
 ## Phase 6: previews breakdown
 
