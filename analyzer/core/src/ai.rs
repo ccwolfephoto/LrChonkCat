@@ -3,15 +3,15 @@
 //! `.lrcat-data` is a RocksDB database whose keys are 32 hex digits. The
 //! catalog's develop settings, history, snapshots and before-settings refer to
 //! those keys. The database is opened read-only, with its log kept elsewhere.
+use crate::folders::{Breakdown, Tree};
 use crate::run_dir::RunDir;
 use crate::Error;
 use flate2::read::ZlibDecoder;
 use rocksdb::{Options, ReadOptions, DB};
 use rusqlite::types::ValueRef;
 use rusqlite::Connection;
-use serde::Serialize;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
@@ -90,45 +90,6 @@ fn parse_key(text: &[u8]) -> Option<u128> {
         return None;
     }
     u128::from_str_radix(std::str::from_utf8(text).ok()?, 16).ok()
-}
-
-#[derive(Default, Serialize)]
-pub struct Kind {
-    pub entries: u64,
-    pub bytes: u64,
-    pub recoverable: u64,
-    pub photos: u64,
-    pub folders: u64,
-}
-
-#[derive(Serialize)]
-pub struct Folder {
-    pub name: String,
-    /// Index of the parent in the list; `None` for a root folder.
-    pub parent: Option<usize>,
-    /// Bytes by kind, including subfolders, and of this folder's own photos.
-    pub bytes: [u64; COUNT],
-    pub own: [u64; COUNT],
-    pub recoverable: u64,
-    pub own_recoverable: u64,
-    pub photos: u64,
-    pub own_photos: u64,
-}
-
-#[derive(Serialize)]
-pub struct Breakdown {
-    /// In the order of `KINDS`.
-    pub kinds: [Kind; COUNT],
-    /// Every folder holding AI data and the folders above it, parents first.
-    pub folders: Vec<Folder>,
-}
-
-impl Breakdown {
-    pub fn redact(&mut self) {
-        for (number, folder) in self.folders.iter_mut().enumerate() {
-            folder.name = format!("Folder {}", number + 1);
-        }
-    }
 }
 
 /// What refers to one entry.
@@ -292,92 +253,18 @@ pub fn breakdown(
     add_up(connection, store, &uses, run_dir)
 }
 
-/// Folder tree as LrC shows it: a root folder, then each part of the path.
-struct Tree {
-    folders: Vec<Folder>,
-    found: HashMap<(Option<usize>, String), usize>,
-}
-
-impl Tree {
-    fn child(&mut self, parent: Option<usize>, id: String, name: &str) -> usize {
-        let next = self.folders.len();
-        let index = *self.found.entry((parent, id)).or_insert(next);
-        if index == next {
-            self.folders.push(Folder {
-                name: name.to_string(),
-                parent,
-                bytes: [0; COUNT],
-                own: [0; COUNT],
-                recoverable: 0,
-                own_recoverable: 0,
-                photos: 0,
-                own_photos: 0,
-            });
-        }
-        index
-    }
-}
-
 fn add_up(
     connection: &Connection,
     store: &Store,
     uses: &HashMap<u128, Use>,
     run_dir: &RunDir,
 ) -> Result<Breakdown, Error> {
-    run_dir.progress(89, "Adding up AI data by folder")?;
-    let mut place = connection.prepare(
-        "SELECT r.id_local, r.name, d.pathFromRoot, r.absolutePath FROM Adobe_images i \
-         JOIN AgLibraryFile f ON f.id_local = i.rootFile \
-         JOIN AgLibraryFolder d ON d.id_local = f.folder \
-         JOIN AgLibraryRootFolder r ON r.id_local = d.rootFolder \
-         WHERE i.id_local = ?1",
-    )?;
-    let mut tree = Tree {
-        folders: Vec::new(),
-        found: HashMap::new(),
-    };
-    let mut folder_of: BTreeMap<i64, usize> = BTreeMap::new();
-    // The full path of each root folder, by its place in the tree.
-    let mut roots: HashMap<usize, String> = HashMap::new();
-    let images: std::collections::BTreeSet<i64> = uses
-        .values()
-        .flat_map(|u| u.images.iter().copied())
-        .collect();
-    for image in images {
-        let mut rows = place.query([image])?;
-        let folder = match rows.next()? {
-            Some(row) => {
-                let (root, name, path): (i64, String, String) =
-                    (row.get(0)?, row.get(1)?, row.get(2)?);
-                let mut at = tree.child(None, root.to_string(), &name);
-                roots.insert(at, row.get(3)?);
-                for part in path.split('/').filter(|p| !p.is_empty()) {
-                    at = tree.child(Some(at), part.to_string(), part);
-                }
-                at
-            }
-            None => tree.child(None, String::new(), "Unknown folder"),
-        };
-        folder_of.insert(image, folder);
-    }
-
-    // Root folders can share a name, or differ only in case; show their paths instead.
-    let mut names: HashMap<String, u32> = HashMap::new();
-    for &root in roots.keys() {
-        *names
-            .entry(tree.folders[root].name.to_lowercase())
-            .or_default() += 1;
-    }
-    for (&root, path) in &roots {
-        if names[&tree.folders[root].name.to_lowercase()] > 1 {
-            tree.folders[root].name = path.trim_end_matches('/').to_string();
-        }
-    }
-
-    let mut kinds: [Kind; COUNT] = Default::default();
-    let mut photos: [HashSet<i64>; COUNT] = Default::default();
-    let mut folders_by_kind: [HashSet<usize>; COUNT] = Default::default();
-    for (key, &bytes) in store {
+    run_dir.progress(88, "Adding up AI data by folder")?;
+    let mut tree = Tree::new(connection, COUNT)?;
+    // In key order, so that the folders come out the same on every run.
+    let mut keys: Vec<_> = store.iter().collect();
+    keys.sort_unstable();
+    for (key, &bytes) in keys {
         let used = uses.get(key);
         let kind = used.and_then(|u| u.kind).unwrap_or(UNREFERENCED);
         // Released by clearing all history but the newest step, or by Optimize.
@@ -385,56 +272,10 @@ fn add_up(
             Some(u) if u.current || u.newest => 0,
             _ => bytes,
         };
-        kinds[kind].entries += 1;
-        kinds[kind].bytes += bytes;
-        kinds[kind].recoverable += recoverable;
-        // A shared entry counts once, with the first photo that refers to it.
-        let owner = used.and_then(|u| u.images.iter().min());
-        let folder = match owner.and_then(|i| folder_of.get(i)) {
-            Some(&folder) => folder,
-            None => tree.child(None, String::new(), "Unknown folder"),
-        };
-        tree.folders[folder].own[kind] += bytes;
-        tree.folders[folder].own_recoverable += recoverable;
-        folders_by_kind[kind].insert(folder);
-        if let Some(used) = used {
-            photos[kind].extend(used.images.iter().copied());
-        }
+        let images = used.map_or(&[][..], |u| &u.images);
+        tree.add(kind, bytes, recoverable, images)?;
     }
-    for (kind, total) in kinds.iter_mut().enumerate() {
-        total.photos = photos[kind].len() as u64;
-        total.folders = folders_by_kind[kind].len() as u64;
-    }
-    for &folder in folder_of.values() {
-        tree.folders[folder].own_photos += 1;
-    }
-    // Children come after their parents, so going backwards adds each one once.
-    for index in (0..tree.folders.len()).rev() {
-        let folder = &mut tree.folders[index];
-        for kind in 0..COUNT {
-            folder.bytes[kind] += folder.own[kind];
-        }
-        folder.recoverable += folder.own_recoverable;
-        folder.photos += folder.own_photos;
-        let (bytes, recoverable, photos, parent) = (
-            folder.bytes,
-            folder.recoverable,
-            folder.photos,
-            folder.parent,
-        );
-        if let Some(parent) = parent {
-            let above = &mut tree.folders[parent];
-            for (sum, add) in above.bytes.iter_mut().zip(bytes) {
-                *sum += add;
-            }
-            above.recoverable += recoverable;
-            above.photos += photos;
-        }
-    }
-    Ok(Breakdown {
-        kinds,
-        folders: tree.folders,
-    })
+    Ok(tree.finish())
 }
 
 #[cfg(test)]

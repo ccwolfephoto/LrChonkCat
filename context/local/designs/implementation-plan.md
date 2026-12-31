@@ -92,10 +92,12 @@ Exit met on the test catalog. Entry counts by kind match the Phase 1 spike tools
 
 ## Phase 6: previews breakdown
 
-- [ ] Standard, 1:1 and orphaned previews, and smart previews, by folder.
-- [ ] Previews page in the report.
+- [x] Standard, 1:1 and orphaned previews, and smart previews, by folder.
+- [x] Previews page in the report.
 
 Exit: parts add up to the folder sizes, with any remainder shown; spot checks against LrC agree.
+
+Exit met: parts add up on the test and scratch catalogs, and the levels counted as 1:1 are the ones LrC removed when discarding them on the scratch catalog.
 
 ## Phase 7: catalog and history by folder
 

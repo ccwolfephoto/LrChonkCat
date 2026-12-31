@@ -13,6 +13,8 @@
     develop_history: 1, xmp: 2, develop_settings: 3, records: 4, indexes: 5,
     before_settings: 6, free_pages: 7, plugin_data: 8, helper: 1, sync: 2,
     ai_denoise: 1, ai_remove: 2, ai_variations: 3, ai_masks: 4, ai_other: 5, ai_unreferenced: 7,
+    preview_standard: 1, preview_full: 2, preview_orphaned: 7, preview_other: 3, preview_root_pixels: 4,
+    preview_database: 5, smart_online: 1, smart_offline: 3, smart_orphaned: 7, smart_other: 4,
   };
   const color = (slot) =>
     getComputedStyle(document.documentElement).getPropertyValue(slot ? `--series-${slot}` : "--rest").trim();
@@ -192,47 +194,68 @@
     $("sql").append(element("div", label, "muted"), element("pre", sql));
   });
 
-  let drawMap = null; // set when there is AI data to show
-  if (data.ai) {
-    document.querySelector('[data-page="ai"]').hidden = false;
-    const kindKeys = ["ai_denoise", "ai_remove", "ai_variations", "ai_masks", "ai_other", "ai_unreferenced"];
-    const sum = (list) => list.reduce((s, n) => s + n, 0);
-    const named = (title, slot) => {
-      const name = element("span");
-      const key = element("span", "", "key");
-      key.style.background = color(slot);
-      name.append(key, title);
-      return name;
+  // Redraws the treemap of the page being shown.
+  const maps = [];
+  const drawMaps = () => maps.forEach((draw) => draw());
+  const sum = (list) => list.reduce((s, n) => s + n, 0);
+  const named = (title, slot) => {
+    const name = element("span");
+    const key = element("span", "", "key");
+    key.style.background = color(slot);
+    name.append(key, title);
+    return name;
+  };
+
+  // A page with a table by kind, then a treemap and table of folders.
+  // `kinds` is [identifier, title] for each kind; `short` heads the columns.
+  function showBreakdown(page, breakdown, kinds, short) {
+    if (!breakdown) return;
+    document.querySelector(`[data-page="${page}"]`).hidden = false;
+    const box = $(page).querySelector(".breakdown");
+    const scrolled = (table) => {
+      const div = element("div", "", "scroll");
+      div.append(table);
+      return div;
     };
-    const kinds = $("kinds");
-    kinds.append(row(["Kind", "Size", "Recoverable", "Entries", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
-    data.ai.kinds.forEach((k, i) => {
+    const totals = element("table");
+    const crumbs = element("p", "", "crumbs");
+    const chart = element("div", "", "map");
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label", "Size of each folder; the table below has the same numbers");
+    const table = element("table", "", "folders");
+    box.append(scrolled(totals), element("h2", "By folder"), crumbs, chart, scrolled(table));
+
+    totals.append(row(["Kind", "Size", "Recoverable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+    breakdown.kinds.forEach((k, i) => {
       if (!k.entries) return;
-      kinds.append(row([
-        named(data.ai_kinds[i].replace("AI: ", ""), typeSlots[kindKeys[i]]), size(k.bytes), size(k.recoverable),
+      const [id, title] = kinds[i];
+      const label = title.replace(/^(AI|Previews): /, "");
+      totals.append(row([
+        named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.recoverable),
         k.entries.toLocaleString(), k.photos.toLocaleString(), k.folders.toLocaleString(),
       ], [1, 2, 3, 4, 5]));
     });
 
-    const shortNames = ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"];
-    const folders = data.ai.folders;
+    const folders = breakdown.folders;
     const children = new Map();
     folders.forEach((f, i) => {
       if (!children.has(f.parent)) children.set(f.parent, []);
       children.get(f.parent).push(i);
     });
-    // Kinds that are present get a column.
-    const shown = data.ai.kinds.map((k, i) => i).filter((i) => data.ai.kinds[i].entries);
+    // Kinds found in folders get a column.
+    const roots = children.get(null) || [];
+    const shown = breakdown.kinds.map((k, i) => i).filter((i) => roots.some((f) => folders[f].bytes[i]));
+    const inFolders = (e) => sum(e.bytes);
     const columns = [
       ["Folder", (e) => e.name],
-      ["Size", (e) => sum(e.bytes), size],
+      ["Size", inFolders, size],
       ["Recoverable", (e) => e.recoverable, size],
-      ...shown.map((i) => [shortNames[i], (e) => e.bytes[i], size]),
+      ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
       ["Photos", (e) => e.photos, (v) => v.toLocaleString()],
     ];
     const numeric = columns.map((_, i) => i).slice(1);
     let at = null, sortBy = 2, ascending = false;
-    const map = echarts.init($("map"), null, { renderer: "svg" });
+    const map = echarts.init(chart, null, { renderer: "svg" });
 
     const entries = () => {
       const list = (children.get(at) || []).map((i) => ({ ...folders[i], id: i, opens: true }));
@@ -243,14 +266,14 @@
       }
       return list;
     };
-    const enter = (id) => { at = id; drawFolders(); };
-    drawMap = () => {
-      if ($("ai").hidden) return;
+    const enter = (id) => { at = id; draw(); };
+    const drawMap = () => {
+      if ($(page).hidden) return;
       const list = entries();
       // A folder without subfolders is shown as a single tile.
-      const tiles = list.length ? list : [folders[at]];
+      const tiles = list.length || at === null ? list : [folders[at]];
       const surface = getComputedStyle(document.body).backgroundColor;
-      const whole = sum(tiles.map((e) => sum(e.bytes)));
+      const whole = sum(tiles.map(inFolders));
       map.resize();
       map.setOption({
         animation: false,
@@ -259,9 +282,9 @@
           backgroundColor: surface,
           textStyle: { color: getComputedStyle(document.body).color },
           formatter: (p) => {
-            const box = element("div", p.name);
-            box.append(element("br"), element("b", size(p.value)), ` (${percent(p.value, whole)})`);
-            return box;
+            const tip = element("div", p.name);
+            tip.append(element("br"), element("b", size(p.value)), ` (${percent(p.value, whole)})`);
+            return tip;
           },
         },
         series: [{
@@ -271,13 +294,12 @@
           itemStyle: { color: color(1), borderColor: surface, borderWidth: 1, gapWidth: 2 },
           label: { show: true, color: "#ffffff", overflow: "truncate" },
           data: tiles.map((e) => ({
-            name: e.name, value: sum(e.bytes), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
+            name: e.name, value: inFolders(e), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
           })),
         }],
       }, true);
     };
-    function drawFolders() {
-      const crumbs = $("ai-crumbs");
+    function draw() {
       crumbs.textContent = "";
       if (at === null) {
         crumbs.textContent = "All folders. Click one to see what is in it.";
@@ -297,16 +319,15 @@
       const value = columns[sortBy][1];
       const list = entries().sort((a, b) => {
         const x = value(a), y = value(b);
-        return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y || sum(a.bytes) - sum(b.bytes));
+        return (ascending ? 1 : -1) * (typeof x === "string" ? x.localeCompare(y) : x - y || inFolders(a) - inFolders(b));
       });
-      const table = $("folders");
       table.textContent = "";
       const head = row(columns.map((c) => c[0]), numeric, true);
       [...head.children].forEach((th, i) => {
         th.dataset.sort = i;
         th.tabIndex = 0;
         if (i === sortBy) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
-        th.onclick = () => { ascending = i === sortBy ? !ascending : i === 0; sortBy = i; drawFolders(); };
+        th.onclick = () => { ascending = i === sortBy ? !ascending : i === 0; sortBy = i; draw(); };
         th.onkeydown = (e) => { if (e.key === "Enter") th.onclick(); };
       });
       table.append(head);
@@ -323,9 +344,13 @@
       drawMap();
     }
     map.on("click", (e) => { if (e.data && e.data.id !== undefined) enter(e.data.id); });
-    drawFolders();
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMap);
+    maps.push(drawMap);
+    draw();
   }
+  showBreakdown("ai", data.ai, data.ai_kinds, ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"]);
+  showBreakdown("previews", data.previews, data.preview_kinds, ["Standard", "1:1", "Removed photos",
+    "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed", "Smart, other"]);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMaps);
 
   document.querySelectorAll("#tabs button").forEach((button) => {
     button.onclick = () => {
@@ -335,12 +360,12 @@
         $(b.dataset.page).hidden = !chosen;
       });
       chart.resize();
-      if (drawMap) drawMap();
+      drawMaps();
     };
   });
   // Lets a link open a page or a group directly: report.html#advanced, #catalog
   const target = location.hash.slice(1);
-  if (target === "advanced" || (target === "ai" && data.ai)) {
+  if (target === "advanced" || (["ai", "previews"].includes(target) && data[target])) {
     document.querySelector(`[data-page="${target}"]`).click();
     // The hash also names the section, so the browser would scroll past the heading.
     addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));

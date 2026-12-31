@@ -91,12 +91,23 @@ impl Snapshot {
     }
 
     pub fn take(catalog: &Path, run_dir: &RunDir, attempts: u32) -> Result<Self, Error> {
+        Self::take_beside(catalog, catalog, run_dir, attempts)
+    }
+
+    /// Copies a database that belongs to `anchor`, the catalog. The copy goes
+    /// where a copy of the catalog would, so never inside the catalog folder.
+    pub fn take_beside(
+        catalog: &Path,
+        anchor: &Path,
+        run_dir: &RunDir,
+        attempts: u32,
+    ) -> Result<Self, Error> {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos());
         let name = format!("{PREFIX}{}-{nanos}", std::process::id());
         let mut created = None;
-        for parent in candidate_dirs(catalog) {
+        for parent in candidate_dirs(anchor) {
             let dir = parent.join(&name);
             if fs::create_dir(&dir).is_ok() {
                 created = Some(dir);

@@ -180,6 +180,16 @@ On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory
 
 Discarding 1:1 previews frees space at once. The older single-file preview layout has not been seen; files that match no row are reported as "Other previews".
 
+How it is counted:
+
+- 1:1 means the levels Discard 1:1 Previews removes: in a preview that has a full-size level, those above the first level that reaches the standard preview size. Measured on the scratch catalog with a standard size of 1440: from an 8192 photo, levels up to 2048 stayed and 4096 and 8192 went; from a 5184 photo, levels up to 2592 stayed and 5184 went.
+- `previews.db` stores `imageId` as a REAL.
+- A smart preview's original is online if the file exists at the catalog's path for it. The file is not opened.
+- Recoverable means 1:1 previews, smart previews with the original online, and previews of photos not in the catalog (low confidence: no way to remove those is known).
+- `root-pixels.db` and `previews.db` belong to no folder.
+
+On the test catalog the whole analysis took 35 s with a peak of 129 MB of memory.
+
 ## 10. Folder rollup
 
 Edit history is summed over the folder tree as LrC shows it, from root folder down to subfolder.

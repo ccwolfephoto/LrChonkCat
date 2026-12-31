@@ -1,5 +1,7 @@
 //! Table and page statistics from the catalog, through SQLite's `dbstat`.
 use crate::ai;
+use crate::folders::Breakdown;
+use crate::previews;
 use crate::run_dir::RunDir;
 use crate::snapshot::fingerprint;
 use crate::Error;
@@ -41,9 +43,21 @@ pub struct Database {
     pub recognized: bool,
     pub verified: Option<bool>,
     pub tables: Vec<Table>,
-    /// The AI data matched to this catalog, if both could be read.
+    /// The AI data and previews matched to this catalog, if both could be read.
     #[serde(skip)]
-    pub ai: Option<ai::Breakdown>,
+    pub ai: Option<Breakdown>,
+    #[serde(skip)]
+    pub previews: Option<Breakdown>,
+    /// Why a breakdown is missing.
+    #[serde(skip)]
+    pub problems: Vec<String>,
+}
+
+/// What was read from beside the catalog, to be matched to it.
+pub struct Inputs {
+    pub ai: Option<ai::Store>,
+    /// The error is why `previews.db` could not be read.
+    pub previews: Result<Option<previews::Listing>, String>,
 }
 
 /// The catalog category a table belongs to.
@@ -87,20 +101,20 @@ pub fn check_header(catalog: &Path) -> Result<bool, Error> {
 /// Reads the temporary copy, which is the only database ever opened for writing.
 pub fn read_copy(
     copy: &Path,
-    store: Option<&ai::Store>,
+    inputs: &Inputs,
     verify: bool,
     run_dir: &RunDir,
 ) -> Result<Database, Error> {
     let wal_mode = check_header(copy)?;
     let connection = Connection::open(copy)?;
-    read(&connection, wal_mode, store, verify, run_dir)
+    read(&connection, wal_mode, inputs, verify, run_dir)
 }
 
 /// Reads the original file without locks, ignoring the WAL. The second value
 /// is true if the file changed during every attempt.
 pub fn read_live(
     catalog: &Path,
-    store: Option<&ai::Store>,
+    inputs: &Inputs,
     verify: bool,
     run_dir: &RunDir,
     attempts: u32,
@@ -110,7 +124,7 @@ pub fn read_live(
     loop {
         let before = fingerprint(catalog)?;
         let result =
-            open_immutable(catalog).and_then(|c| read(&c, wal_mode, store, verify, run_dir));
+            open_immutable(catalog).and_then(|c| read(&c, wal_mode, inputs, verify, run_dir));
         // Only the main file is read, so changes to the WAL do not matter.
         let unchanged = fingerprint(catalog)?[0] == before[0];
         match result {
@@ -146,7 +160,7 @@ fn immutable_uri(path: &Path) -> String {
 fn read(
     connection: &Connection,
     wal_mode: bool,
-    store: Option<&ai::Store>,
+    inputs: &Inputs,
     verify: bool,
     run_dir: &RunDir,
 ) -> Result<Database, Error> {
@@ -214,12 +228,25 @@ fn read(
         };
     }
 
-    let ai = match store.map(|store| ai::breakdown(connection, store, run_dir)) {
-        Some(Ok(breakdown)) => Some(breakdown),
-        // A layout we do not know still gets the total size of the AI data.
-        Some(Err(Error::Internal(_))) | None => None,
-        Some(Err(other)) => return Err(other),
-    };
+    let mut problems = Vec::new();
+    let ai = optional(
+        "AI data",
+        inputs
+            .ai
+            .as_ref()
+            .map(|store| ai::breakdown(connection, store, run_dir)),
+        &mut problems,
+    )?;
+    let previews = optional(
+        "previews",
+        match &inputs.previews {
+            Err(reason) => Some(Err(Error::Internal(reason.clone()))),
+            Ok(listing) => listing
+                .as_ref()
+                .map(|listing| previews::breakdown(connection, listing, run_dir)),
+        },
+        &mut problems,
+    )?;
 
     let verified = if verify {
         run_dir.progress(90, "Checking integrity")?;
@@ -244,5 +271,24 @@ fn read(
         verified,
         tables,
         ai,
+        previews,
+        problems,
     })
+}
+
+/// A layout we do not know still gets total sizes, without a breakdown.
+fn optional(
+    what: &str,
+    result: Option<Result<Breakdown, Error>>,
+    problems: &mut Vec<String>,
+) -> Result<Option<Breakdown>, Error> {
+    match result {
+        Some(Ok(breakdown)) => Ok(Some(breakdown)),
+        Some(Err(Error::Cancelled)) => Err(Error::Cancelled),
+        Some(Err(reason)) => {
+            problems.push(format!("The {what} could not be broken down: {reason}"));
+            Ok(None)
+        }
+        None => Ok(None),
+    }
 }

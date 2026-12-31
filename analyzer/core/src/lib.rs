@@ -5,6 +5,8 @@ mod ai;
 mod db;
 mod disk;
 mod error;
+mod folders;
+mod previews;
 mod report;
 mod run_dir;
 mod snapshot;
@@ -58,7 +60,14 @@ fn analyze(options: &Options, catalog: &Path, run_dir: &RunDir) -> Result<&'stat
     let mut data = catalog.as_os_str().to_owned();
     data.push("-data");
     run_dir.progress(3, "Reading AI data")?;
-    let store = ai::read_store(Path::new(&data), run_dir)?;
+    let inputs = db::Inputs {
+        ai: ai::read_store(Path::new(&data), run_dir)?,
+        previews: match previews::read(catalog, options.mode, run_dir) {
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            // Sizes are still shown, without a breakdown.
+            read => read.map_err(|e| e.to_string()),
+        },
+    };
 
     let (database, unstable) = match options.mode {
         Mode::Snapshot => {
@@ -66,11 +75,11 @@ fn analyze(options: &Options, catalog: &Path, run_dir: &RunDir) -> Result<&'stat
             // The copy is deleted when `copy` goes out of scope, whatever happens.
             let copy = snapshot::Snapshot::take(catalog, run_dir, ATTEMPTS)?;
             (
-                db::read_copy(copy.path(), store.as_ref(), options.verify, run_dir)?,
+                db::read_copy(copy.path(), &inputs, options.verify, run_dir)?,
                 false,
             )
         }
-        Mode::Live => db::read_live(catalog, store.as_ref(), options.verify, run_dir, ATTEMPTS)?,
+        Mode::Live => db::read_live(catalog, &inputs, options.verify, run_dir, ATTEMPTS)?,
     };
 
     run_dir.progress(92, "Measuring folders")?;
