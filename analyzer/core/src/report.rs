@@ -3,10 +3,12 @@ use crate::ai;
 use crate::db::{self, Database};
 use crate::disk::Disk;
 use crate::folders::Breakdown;
+use crate::history::{self, History};
 use crate::previews;
 use crate::run_dir::{RunDir, FORMAT_VERSION};
 use crate::{Error, Mode, Options};
 use serde::Serialize;
+use std::borrow::Cow;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,7 +26,7 @@ struct Finding {
     bytes: u64,
     reclaimable_bytes: Option<u64>,
     confidence: &'static str,
-    advice: &'static str,
+    advice: Cow<'static, str>,
 }
 
 #[derive(Serialize)]
@@ -46,6 +48,9 @@ struct Report<'a> {
     ai_kinds: [(&'static str, &'static str); 6],
     previews: Option<&'a Breakdown>,
     preview_kinds: [(&'static str, &'static str); 10],
+    history: Option<&'a Breakdown>,
+    history_kinds: [(&'static str, &'static str); 3],
+    history_develop_known: bool,
     sql: [(&'static str, &'static str); 4],
 }
 
@@ -66,12 +71,12 @@ fn finding(
         bytes,
         reclaimable_bytes: None,
         confidence: "high",
-        advice,
+        advice: advice.into(),
     }
 }
 
 const CATALOG_TYPES: [(&str, &str, &str); 11] = [
-    ("develop_history", "Develop history", "Clearing history steps (Lightroom 16.0 or later) and then Optimize Catalog recovers part of this. It cannot be undone, so back up first."),
+    ("develop_history", "Develop history", "Clear History Steps (Lightroom 16.0 or later), then run Optimize Catalog. It cannot be undone, so back up first."),
     ("xmp", "XMP metadata copies", "A normal cost of each photo."),
     ("develop_settings", "Develop settings", "A normal cost of each photo."),
     ("before_settings", "Before settings", "No remedy is known."),
@@ -95,7 +100,11 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
             .map(|t| t.total_bytes as u64)
             .sum();
         accounted += bytes;
-        all.push(finding(id, "catalog", title, bytes, advice));
+        let mut found = finding(id, "catalog", title, bytes, advice);
+        if let (true, Some(history)) = (id == "develop_history", &database.history) {
+            estimate_history(history, &mut found);
+        }
+        all.push(found);
     }
 
     let page_size = database.page_size as u64;
@@ -159,6 +168,45 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
     // Most recoverable first, then largest.
     all.sort_by_key(|f| std::cmp::Reverse((f.reclaimable_bytes.unwrap_or(0), f.bytes)));
     all
+}
+
+/// Adds what Clear History Steps would remove to the history finding. The
+/// size recovered is for the choice that removes most; the advice gives both.
+fn estimate_history(history: &History, found: &mut Finding) {
+    let kinds = &history.breakdown.kinds;
+    let all: u64 = kinds.iter().map(|k| k.recoverable).sum();
+    found.reclaimable_bytes = Some(all);
+    found.confidence = "medium";
+    found.photo_count = kinds.iter().map(|k| k.photos).max().unwrap_or(0);
+    found.folder_count = kinds.iter().map(|k| k.folders).max().unwrap_or(0);
+    let develop = if history.develop_known {
+        format!(
+            "Clear Develop History Steps Except Last: about {}.",
+            size(kinds[0].recoverable)
+        )
+    } else {
+        "The Develop choice is not estimated: no import or export step could be recognized."
+            .to_string()
+    };
+    found.advice = format!(
+        "Clear All History Steps Except Last: about {}. {develop} {}",
+        size(all),
+        found.advice
+    )
+    .into();
+}
+
+/// A size as the report page writes it.
+fn size(bytes: u64) -> String {
+    let mut n = bytes as f64;
+    let mut unit = 0;
+    let units = ["B", "KB", "MB", "GB", "TB"];
+    while n >= 1000.0 && unit < units.len() - 1 {
+        n /= 1000.0;
+        unit += 1;
+    }
+    let digits = if unit == 0 || n >= 100.0 { 0 } else { 1 };
+    format!("{n:.digits$} {}", units[unit])
 }
 
 /// One finding for each kind of AI data, or one for all of it if it could not
@@ -276,7 +324,8 @@ pub fn write(
         );
     }
     if options.redact {
-        for breakdown in [&mut database.ai, &mut database.previews]
+        let history = database.history.as_mut().map(|h| &mut h.breakdown);
+        for breakdown in [database.ai.as_mut(), database.previews.as_mut(), history]
             .into_iter()
             .flatten()
         {
@@ -314,6 +363,9 @@ pub fn write(
         ai_kinds: ai::KINDS.map(|k| (k.0, k.1)),
         previews: database.previews.as_ref(),
         preview_kinds: previews::KINDS.map(|k| (k.0, k.2)),
+        history: database.history.as_ref().map(|h| &h.breakdown),
+        history_kinds: history::KINDS,
+        history_develop_known: database.history.as_ref().is_some_and(|h| h.develop_known),
         sql: [
             ("Sizes", db::SQL_DBSTAT),
             ("Table of each index", db::SQL_TABLES),

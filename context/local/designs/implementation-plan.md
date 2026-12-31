@@ -103,12 +103,14 @@ Exit met: parts add up on the test and scratch catalogs, and the levels counted 
 
 Shows how much edit history can be purged and in which folders, so the user can decide whether cleaning is worth it and where. The user purges in LrC; the tool only reports.
 
-- [ ] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
-- [ ] "History" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
-- [ ] The develop history finding gets the estimates and its advice.
-- [ ] `--redact` covers the new page.
+- [x] Estimate the space each Clear History Steps choice would purge, Develop and All, and show both ([system design](system-design.md), section 6).
+- [x] "History" page: the folder tree with drill-down and drill-up, showing for each folder both estimates, history size and size per photo (section 10).
+- [x] The develop history finding gets the estimates and its advice.
+- [x] `--redact` covers the new page.
 
 Exit: fixture tests pass, including that each folder total equals its own photos plus its subfolders, and that the root total equals attributed history; the estimates match what LrC removes on the scratch catalog; completes on a 20,000-image test catalog within target.
+
+Status: built, and the fixture and 20,000-image tests pass. On the test catalog it gives 388 MB for All, as Phase 4 did, and 244 MB for Develop. On the scratch catalog, Develop removed 6 steps (7,102 bytes) and then All removed 5 more (4,590 bytes), matching the estimates. The first Develop rule, by English step names, was wrong about virtual copy and external edit steps and was replaced; publish, print and tethered capture steps are not tested. The full analysis of the test catalog peaks at 250 to 350 MB of memory, within the 500 MB target.
 
 ## Phase 8: UI tweaks
 

@@ -1,6 +1,7 @@
 //! Table and page statistics from the catalog, through SQLite's `dbstat`.
 use crate::ai;
 use crate::folders::Breakdown;
+use crate::history::{self, History};
 use crate::previews;
 use crate::run_dir::RunDir;
 use crate::snapshot::fingerprint;
@@ -48,6 +49,8 @@ pub struct Database {
     pub ai: Option<Breakdown>,
     #[serde(skip)]
     pub previews: Option<Breakdown>,
+    #[serde(skip)]
+    pub history: Option<History>,
     /// Why a breakdown is missing.
     #[serde(skip)]
     pub problems: Vec<String>,
@@ -248,6 +251,12 @@ fn read(
         &mut problems,
     )?;
 
+    let history = optional(
+        "history",
+        Some(history::breakdown(connection, run_dir)),
+        &mut problems,
+    )?;
+
     let verified = if verify {
         run_dir.progress(90, "Checking integrity")?;
         match connection.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0)) {
@@ -272,16 +281,17 @@ fn read(
         tables,
         ai,
         previews,
+        history,
         problems,
     })
 }
 
 /// A layout we do not know still gets total sizes, without a breakdown.
-fn optional(
+fn optional<T>(
     what: &str,
-    result: Option<Result<Breakdown, Error>>,
+    result: Option<Result<T, Error>>,
     problems: &mut Vec<String>,
-) -> Result<Option<Breakdown>, Error> {
+) -> Result<Option<T>, Error> {
     match result {
         Some(Ok(breakdown)) => Ok(Some(breakdown)),
         Some(Err(Error::Cancelled)) => Err(Error::Cancelled),
