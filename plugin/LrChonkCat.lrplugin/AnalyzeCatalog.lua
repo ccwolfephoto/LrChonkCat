@@ -8,8 +8,13 @@ local version = require('Info').VERSION
 
 local catalog = LrApplication.activeCatalog()
 
+local title = string.format('LrChonkCat %d.%d.%d', version.major, version.minor, version.revision)
+if version.build then
+    title = title .. ' (' .. version.build .. ')'
+end
+
 LrDialogs.message(
-    string.format('LrChonkCat %d.%d.%d', version.major, version.minor, version.revision),
+    title,
     'The plugin launched.\n\nCatalog:\n' .. catalog:getPath(),
     'info'
 )

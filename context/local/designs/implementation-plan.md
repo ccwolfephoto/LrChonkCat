@@ -35,12 +35,16 @@ Exit: go or no-go for each of the four levels, and for reading while LrC is open
 
 ## Phase 2: release pipeline
 
-Releasing is continuous: any build of `main` may be released, at any time the user chooses.
+Releasing is continuous: any build of `main` may be released, at any time the user chooses. A release is made by pushing a tag `vX.Y.Z`; CI checks that the commit is on `main`, builds the zip with that version and publishes a GitHub Release. Other builds carry the latest released version and the commit, and are kept as CI artifacts.
 
-- [ ] CI that builds the plugin zip with a version number and runs the tests, including `scripts/check-lua.sh`.
-- [ ] License notices and install guide in the zip, updated as features land.
+- [x] CI that builds the plugin zip with a version number and runs the tests, including `scripts/check.sh`.
+- [x] License notices and install guide in the zip, updated as features land.
+
+- [ ] Publish a GitHub Release from a version tag.
 
 Exit: CI produces a zip that installs through the Plug-in Manager.
+
+Exit met on macOS with LrC 16.1. The release job has not run yet; the first tag tests it.
 
 ## Phase 3: footprint report
 

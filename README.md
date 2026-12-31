@@ -4,7 +4,7 @@ A disk space analyzer for Adobe Lightroom Classic. It aims to show where Lightro
 
 > **Status: early development.** The plugin only shows a launch-check dialog; it does not analyze anything yet. Everything below describes what is planned.
 
-To try the launch check, open **File > Plug-in Manager** in Lightroom Classic, click **Add**, choose `plugin/LrChonkCat.lrplugin`, then run **Library > Plug-in Extras > Analyze Catalog Size**.
+To try the launch check, follow the [install guide](packaging/INSTALL.md) with a zip from [Releases](https://github.com/ccwolfephoto/LrChonkCat/releases), or add `plugin/LrChonkCat.lrplugin` from a clone of this repository.
 
 ## Planned features
 
@@ -66,11 +66,19 @@ The target is Lightroom Classic 16.1. The minimum supported version is not yet d
 
 ## Development
 
-To lint and test the plugin's Lua outside Lightroom:
+To lint and test the plugin outside Lightroom, and to build a zip in `dist/`:
 
 ```sh
 brew install luajit luacheck
-./scripts/check-lua.sh
+./scripts/check.sh
+./scripts/package.py
+```
+
+To release, tag a commit on `main` and push the tag. CI does the rest.
+
+```sh
+git tag v0.1.0 origin/main
+git push origin v0.1.0
 ```
 
 The analyzer will need a Rust toolchain. The Lightroom Classic SDK is not included in this repository; download it from the [Adobe Developer Console](https://developer.adobe.com/console/servicesandapis) and unzip it under `context/reference-repos/`, which Git ignores.

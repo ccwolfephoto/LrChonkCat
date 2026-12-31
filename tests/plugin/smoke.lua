@@ -1,5 +1,7 @@
 -- Runs the plugin's scripts outside Lightroom, with stand-ins for the SDK calls they use.
-local plugin = 'plugin/LrChonkCat.lrplugin/'
+-- Usage: luajit tests/plugin/smoke.lua [plugin-folder/ expected-version]
+local plugin = arg[1] or 'plugin/LrChonkCat.lrplugin/'
+local expected = arg[2] or '0.0.0 (source)'
 package.path = plugin .. '?.lua;' .. package.path
 
 local shown = {}
@@ -20,6 +22,6 @@ for _, item in ipairs(info.LrLibraryMenuItems) do
     dofile(plugin .. item.file)
 end
 
-assert(shown.message == 'LrChonkCat 0.1.0', 'unexpected title: ' .. tostring(shown.message))
+assert(shown.message == 'LrChonkCat ' .. expected, 'unexpected title: ' .. tostring(shown.message))
 assert(shown.info:find('/tmp/Test Catalog.lrcat', 1, true), 'catalog path missing from dialog')
 print('smoke test passed')
