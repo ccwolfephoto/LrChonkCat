@@ -200,7 +200,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 
 ## 11. Report
 
-One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the three largest findings.
+One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the first three findings.
 
 1. **Overview:** pie of the total footprint by group, estimated purgeable size, findings ranked by purgeable size.
 2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.

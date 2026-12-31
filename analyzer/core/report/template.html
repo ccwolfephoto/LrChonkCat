@@ -59,11 +59,12 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
 <div id="notes"></div>
 <div class="hero" id="hero"></div>
 <nav id="tabs" role="tablist">
-  <button role="tab" data-page="overview" aria-selected="true">Overview</button>
-  <button role="tab" data-page="ai" aria-selected="false" hidden>AI data</button>
-  <button role="tab" data-page="previews" aria-selected="false" hidden>Previews</button>
-  <button role="tab" data-page="history" aria-selected="false" hidden>History</button>
-  <button role="tab" data-page="advanced" aria-selected="false">Advanced</button>
+  <button role="tab" data-page="overview" aria-selected="true"><span aria-hidden="true">📊 </span>Overview</button>
+  <button role="tab" data-page="findings" aria-selected="false"><span aria-hidden="true">📋 </span>Findings</button>
+  <button role="tab" data-page="ai" aria-selected="false" hidden><span aria-hidden="true">📁 </span>AI Data</button>
+  <button role="tab" data-page="previews" aria-selected="false" hidden><span aria-hidden="true">📁 </span>Previews</button>
+  <button role="tab" data-page="history" aria-selected="false" hidden><span aria-hidden="true">📁 </span>History</button>
+  <button role="tab" data-page="database" aria-selected="false"><span aria-hidden="true">🗃️ </span>Database Details</button>
 </nav>
 <section id="overview">
   <p class="crumbs" id="crumbs"></p>
@@ -71,8 +72,13 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     <div id="chart" role="img" aria-label="Share of disk space; the table beside it has the same numbers"></div>
     <div class="side scroll"><table id="parts"></table></div>
   </div>
+  <h2>Top findings, most purgeable first</h2>
+  <div class="scroll"><table id="top-findings"></table></div>
+  <p class="crumbs"><button id="more-findings"></button></p>
+</section>
+<section id="findings" hidden>
   <h2>Findings, most purgeable first</h2>
-  <div class="scroll"><table id="findings"></table></div>
+  <div class="scroll"><table id="all-findings"></table></div>
 </section>
 <section id="ai" hidden>
   <p class="muted">Purgeable means that only older history steps refer to it, so Clear All History Steps
@@ -93,7 +99,7 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     first. These are estimates. AI data released by clearing is shown under AI data.</p>
   <div class="breakdown"></div>
 </section>
-<section id="advanced" hidden>
+<section id="database" hidden>
   <p id="pages" class="muted"></p>
   <div class="scroll"><table id="tables"></table></div>
   <h2>SQL used</h2>

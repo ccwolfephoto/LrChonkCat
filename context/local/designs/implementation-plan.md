@@ -167,9 +167,9 @@ Exit: every finding has steps and consequences; no consequence text is left amon
 📊 Overview | 📋 Findings | 📁 AI Data | 📁 Previews | 📁 History | 🗃️ Database Details
 ```
 
-- [ ] Rename the tabs and add the icons, hidden from screen readers.
-- [ ] Move the findings table to its own Findings tab. Overview keeps the three largest findings, with a link to the rest.
-- [ ] Use the new names in the README and install guide.
+- [x] Rename the tabs and add the icons, hidden from screen readers.
+- [x] Move the findings table to its own Findings tab. Overview keeps the first three findings, most purgeable first, with a link to the rest.
+- [x] Use the new names in the README and install guide.
 
 Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
 

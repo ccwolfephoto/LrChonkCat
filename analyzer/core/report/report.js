@@ -138,15 +138,22 @@
   draw();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 
-  const findings = $("findings");
-  findings.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do"], [1, 2], true));
-  data.findings.forEach((f) => {
-    findings.append(row([
-      f.title, size(f.bytes),
-      f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
-      f.purgeable_bytes === null ? "" : f.confidence, f.advice,
-    ], [1, 2]));
-  });
+  // The whole list, and the first few of it on the overview.
+  function listFindings(table, list) {
+    table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do"], [1, 2], true));
+    list.forEach((f) => {
+      table.append(row([
+        f.title, size(f.bytes),
+        f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
+        f.purgeable_bytes === null ? "" : f.confidence, f.advice,
+      ], [1, 2]));
+    });
+  }
+  listFindings($("top-findings"), data.findings.slice(0, 3));
+  listFindings($("all-findings"), data.findings);
+  const tabOf = (page) => document.querySelector(`[data-page="${page}"]`);
+  $("more-findings").textContent = `See all ${data.findings.length} findings`;
+  $("more-findings").onclick = () => tabOf("findings").click();
 
   const db = data.database;
   $("pages").textContent =
@@ -427,10 +434,10 @@
       drawMaps();
     };
   });
-  // Lets a link open a page or a group directly: report.html#advanced, #catalog
+  // Lets a link open a page or a group directly: report.html#database, #catalog
   const target = location.hash.slice(1);
-  if (target === "advanced" || (["ai", "previews", "history"].includes(target) && data[target])) {
-    document.querySelector(`[data-page="${target}"]`).click();
+  if (["findings", "database"].includes(target) || (["ai", "previews", "history"].includes(target) && data[target])) {
+    tabOf(target).click();
     // The hash also names the section, so the browser would scroll past the heading.
     addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));
   }

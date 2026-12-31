@@ -12,7 +12,7 @@ To try it, follow the [install guide](packaging/INSTALL.md) with a zip from [Rel
 - **A graphical report** in your browser, viewable offline, with pie charts and drill-down.
 - **The whole footprint:** AI data, the catalog file, previews, smart previews and backups, ranked by what you can purge.
 - **Folder summaries** over your Lightroom folder tree. Folders are the finest level of detail.
-- **An advanced view** with per-table and per-index SQLite statistics and the SQL behind them.
+- **A Database Details view** with per-table and per-index SQLite statistics and the SQL behind them.
 
 ## How it will work
 
