@@ -2,7 +2,7 @@
 
 Status: draft for review. Related: [requirements](../specifications/requirements.md), [interface](../interfaces/plugin-analyzer.md), [implementation plan](implementation-plan.md).
 
-Statements marked **(unverified)** or `*` are assumptions to be tested in Phase 4.
+Statements marked **(unverified)** or `*` are assumptions not yet tested.
 
 macOS comes first. Windows support is Phase 10, and the Windows notes below apply then.
 
@@ -65,7 +65,7 @@ Open choice: a rerun adds to an existing collection. Whether to empty it first i
 
 **Snapshot.** Check free space first. The copy is the only database opened read-write. On macOS an APFS clone on the same volume should make this nearly free **(unverified)**, including for catalogs on external drives, where the temporary folder must be on that volume but outside the catalog folder. Windows does a full copy.
 
-**Live.** Open with URI `immutable=1`, `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only`. SQLite then takes no locks, ignores the WAL and creates nothing. A plain `mode=ro` connection is not used: it can write to `-shm`, and an exclusive lock held by LrC would block it **(unverified)**.
+**Live.** Open with URI `immutable=1`, `SQLITE_OPEN_READ_ONLY` and `PRAGMA query_only`. SQLite then takes no locks, ignores the WAL and creates nothing. A plain `mode=ro` connection is not used: it can write to `-shm`, and it takes locks in a catalog that LrC is using. While idle LrC 16.1 holds no lock on the catalog file.
 
 Live mode has two limits, both shown to the user:
 
@@ -105,20 +105,21 @@ Rules:
 
 ## 6. History cleanup in LrC 16
 
-LrC 16.0 added history cleanup, according to Adobe's [Develop module help](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-options.html) (read through search excerpts only):
+Select photos in Grid, right-click > Clear History Steps. LrC 16 also offers a scheduled cleanup, according to Adobe's [Develop module help](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-options.html) (not tested). Measured behavior ([spike notes](../background/previews-history-spike.md)):
 
-- **Manual:** select any number of photos, a folder or a collection, then Clear History Steps. One choice keeps the latest Develop step and milestones such as Import and Export; the other keeps only the most recent step.
-- **Automatic:** Catalog Settings > Metadata > History Step Cleanup, on a schedule. The default is Never.
-- Current appearance is unchanged. Disk space returns only after Optimize Catalog.
+| Choice | Keeps |
+|---|---|
+| Clear Develop History Steps Except Last | Import and Export steps, and the newest develop step |
+| Clear All History Steps Except Last | The newest step only |
 
 What this means for the design:
 
-- The history collection is directly actionable: select all, then Clear History Steps.
-- Estimate reclaimable bytes separately for both manual choices, if milestone steps can be identified*.
-- Advice says that clearing cannot be undone from the History panel and to back up the catalog first*.
+- Estimate reclaimable bytes for both choices and show both. Publish and Print steps count as kept by the Develop choice*.
+- Advice says that "last" means newest, not current, and that clearing cannot be undone, so back up first.
+- The space returns to the catalog file only after Optimize Catalog, whatever the confirmation says about exit.
 - On LrC older than 16.0, the report says that bulk cleanup needs an upgrade.
-- AI data goes only once nothing refers to it. In a test on LrC 16.1, deleting an edit freed nothing, clearing history removed the last references, and the data was gone after Optimize Catalog and a restart (section 8).
-- SDK 16.x reportedly adds `catalog:getRecordDevelopHistory` and `catalog:recordDevelopHistory` ([third-party notes](https://github.com/jimjohnbeebe-jpg/LrC_Autonomous_Gateway/issues/362)). The plugin may read the setting and mention it, never change it. Confirm in the 16.1 SDK.
+- AI data goes only once nothing refers to it (section 8). A kept step may still refer to it*.
+- LrC 16 reportedly has `catalog:getRecordDevelopHistory` and `catalog:recordDevelopHistory` ([third-party notes](https://github.com/jimjohnbeebe-jpg/LrC_Autonomous_Gateway/issues/362)). The 14.3 SDK, the newest we know of, does not document them. The plugin may read the setting if the function exists and mention it, never change it.
 
 ## 7. Analysis
 
@@ -159,14 +160,15 @@ A RocksDB database, keyed by 32-digit digests that the develop settings, history
 
 ## 9. More from the `.lrdata` folders
 
-| Source | Possible analysis |
+| Source | Analysis |
 |---|---|
-| `Previews.lrdata` | By folder; standard against 1:1; orphans; superseded copies; size of 1:1 previews for rejected or long-unedited photos |
+| `Previews.lrdata` | By folder, through `previews.db`; standard against 1:1 (a level at full size); orphans; 1:1 previews of rejected or long-unedited photos |
 | `root-pixels.db` | Its share of the preview total |
-| `Smart Previews.lrdata` | By folder; orphans; share whose originals are online |
-| `Helper.lrdata`, `Sync.lrdata` | Size only unless Phase 4 finds more |
+| `Smart Previews.lrdata` | By folder, through `AgDNGProxyInfo`; orphans; share whose originals are online |
+| `Helper.lrdata` | Mostly a metadata search cache; size only |
+| `Sync.lrdata` | Size only |
 
-All of it is unverified. LrC 13.5 reportedly changed how previews are stored ([forum](https://community.adobe.com/t5/lightroom-classic-discussions/preview-files-have-multiplied/m-p/14842172)), so both layouts may occur in one folder.
+Discarding 1:1 previews frees space at once. The older single-file preview layout has not been seen; files that match no row are reported as "Other previews".
 
 ## 10. Folder rollup
 
@@ -199,7 +201,7 @@ All drill-down data is aggregated by folder, so the file grows with the number o
 |---|---|---|
 | 1 | Copying an open catalog fails, especially on Windows, where SQLite's locks are mandatory | Try live mode, which should skip the locked byte page **(unverified)**; else analyze the latest backup zip, or run the CLI with LrC closed |
 | 2 | The undocumented schema changes between LrC versions | Degrade to table sizes; record tested versions |
-| 3 | The reference SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK may differ | Get the 16.1 SDK; run Phase 3 on 16.1 |
+| 3 | The newest SDK (14.3) is older than the target LrC (16.1), and the catalog schema or SDK behavior may differ | Test plugin calls and schema on LrC 16.1; check for undocumented functions before calling them |
 | 4 | Quoting and non-ASCII paths through `LrTasks.execute`, especially on Windows | Test early on macOS, and on Windows in Phase 10 |
 | 5 | Unsigned binaries are blocked or flagged | See distribution |
 
