@@ -69,12 +69,13 @@ Exit: runs from LrC on the test catalog; table sizes match `dbstat` queries run 
 
 Test catalog: `var/test-cat/test-cat.lrcat` (ignored by Git). WAL mode and a live read while LrC is open are already confirmed ([notes](../background/first-look-test-catalog.md)).
 
-- [ ] LrC's locking behavior, checkpoint frequency and typical `-wal` size.
-- [ ] Map `Previews.lrdata`, `previews.db` and `Smart Previews.lrdata`, including both preview layouts.
-- [ ] Explore the rest of the schema: history, settings, snapshots, before-settings, folder tables; and what fills `Helper.lrdata`.
-- [ ] Add the 16.1 SDK to `context/reference-repos/` and re-check the SDK calls in the design.
-- [ ] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps. Phase 1 showed only that clearing from the History panel releases AI data.
-- [ ] Time the attribution queries, the snapshot and a live scan.
+- [x] LrC's locking behavior, checkpoint frequency and typical `-wal` size.
+- [x] Map `Previews.lrdata`, `previews.db` and `Smart Previews.lrdata`, including both preview layouts.
+- [x] Explore the rest of the schema: history, settings, snapshots, before-settings, folder tables; and what fills `Helper.lrdata`.
+- [x] On a scratch catalog, run both Clear History Steps choices and Optimize Catalog; measure the effect on the `.lrcat` and `.lrcat-data` and identify milestone steps. Phase 1 showed only that clearing from the History panel releases AI data.
+- [x] Time the attribution queries, the snapshot and a live scan.
+
+Results: [spike notes](../background/previews-history-spike.md). The older preview layout and Publish steps are not tested.
 
 Exit: time and memory targets; schema and timing notes in `context/local/background/`; design documents updated.
 
