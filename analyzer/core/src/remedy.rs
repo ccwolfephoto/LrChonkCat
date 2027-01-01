@@ -20,6 +20,8 @@ pub struct Remedy {
     pub steps: &'static str,
     pub gravity: Gravity,
     pub consequences: &'static str,
+    /// Whether there is anything for the user to do.
+    pub actionable: bool,
 }
 
 pub const fn remedy(steps: &'static str, gravity: Gravity, consequences: &'static str) -> Remedy {
@@ -27,10 +29,14 @@ pub const fn remedy(steps: &'static str, gravity: Gravity, consequences: &'stati
         steps,
         gravity,
         consequences,
+        actionable: true,
     }
 }
 
 /// For data there is no reason, or no way, to remove.
 pub const fn nothing(steps: &'static str) -> Remedy {
-    remedy(steps, Gravity::None, "Nothing changes.")
+    Remedy {
+        actionable: false,
+        ..remedy(steps, Gravity::None, "Nothing changes.")
+    }
 }

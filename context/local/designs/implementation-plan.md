@@ -146,6 +146,7 @@ The findings table gets a "Consequences" column. "What you can do" holds only th
 - [x] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
 - [ ] Check each consequence in LrC on the scratch catalog, or say in the text that it is not certain.
 - [x] Where there is nothing to do, say so, and leave no consequence implied.
+- [x] List findings with nothing to do in a table of their own, below the others, with no consequences column.
 
 Each consequence starts with an emoji and a short label for how serious it is, so that color is not the only signal:
 

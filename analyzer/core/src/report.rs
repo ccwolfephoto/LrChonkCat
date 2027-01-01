@@ -30,6 +30,7 @@ struct Finding {
     advice: Cow<'static, str>,
     consequences: &'static str,
     gravity: Gravity,
+    actionable: bool,
 }
 
 #[derive(Serialize)]
@@ -77,6 +78,7 @@ fn finding(
         advice: remedy.steps.into(),
         consequences: remedy.consequences,
         gravity: remedy.gravity,
+        actionable: remedy.actionable,
     }
 }
 

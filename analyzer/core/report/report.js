@@ -52,7 +52,9 @@
     `catalog file last written ${when(data.catalog_modified)}, write-ahead log ${size(data.wal_bytes)}`;
   data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
 
-  const purgeable = data.findings.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
+  // What nothing can be done about is listed apart and not counted as purgeable.
+  const actionable = data.findings.filter((f) => f.actionable);
+  const purgeable = actionable.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
   [["Total on disk", size(data.total_bytes)], ["Purgeable at most, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
     const box = element("div", label, "muted");
     const big = element("b", value);
@@ -187,8 +189,14 @@
       key.append(i ? " · " : "", mark(gravity), ` (${meaning})`);
     });
   });
-  listFindings($("top-findings"), data.findings.slice(0, 3));
-  listFindings($("all-findings"), data.findings);
+  listFindings($("top-findings"), actionable.slice(0, 3));
+  listFindings($("all-findings"), actionable);
+  const rest = data.findings.filter((f) => !f.actionable).sort((a, b) => b.bytes - a.bytes);
+  $("other-findings").append(row(["Finding", "Size", "Why"], [1], true));
+  rest.forEach((f) => {
+    const why = f.advice.replace(/^Nothing to do[.:] */, "");
+    $("other-findings").append(row([f.title, size(f.bytes), why[0].toUpperCase() + why.slice(1)], [1]));
+  });
   const tabOf = (page) => document.querySelector(`[data-page="${page}"]`);
   $("more-findings").textContent = `See all ${data.findings.length} findings`;
   $("more-findings").onclick = () => tabOf("findings").click();

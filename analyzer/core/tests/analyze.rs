@@ -376,6 +376,14 @@ fn ai_data_is_split_by_kind_and_folder() {
             assert!(!finding[field].as_str().unwrap().is_empty(), "{finding}");
         }
     }
+    assert_eq!(denoise["actionable"], true);
+    let overhead = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["finding_id"] == "ai_overhead")
+        .unwrap();
+    assert_eq!(overhead["actionable"], false);
     let advice = denoise["advice"].as_str().unwrap();
     assert!(advice.starts_with("1. Turn off Denoise"), "{advice}");
 
