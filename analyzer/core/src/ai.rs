@@ -26,12 +26,12 @@ pub const KINDS: [(&str, &str, Remedy); 6] = [
     ("ai_remove", "AI: Remove, applied patches", remedy(
         "Delete Remove edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom. This frees the alternative results too.",
         Gravity::Permanent,
-        "What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove may need an internet connection and credits.",
+        "What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.",
     )),
     ("ai_variations", "AI: Remove, other results", remedy(
         "These are alternatives to the applied result. Delete the Remove edit, use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This frees the applied patches too.",
         Gravity::Permanent,
-        "What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result.",
+        "What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.",
     )),
     ("ai_masks", "AI: Masks", remedy(
         "Delete masks you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
