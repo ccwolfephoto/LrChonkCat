@@ -4,6 +4,8 @@ A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's di
 
 A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, develop history and old backups. LrChonkCat measures them and writes a report that opens in your browser.
 
+**LrChonkCat only makes suggestions. It takes no action on its own:** it never changes or deletes anything. If you decide to follow a suggestion, you carry out its steps yourself, by hand, in Lightroom.
+
 > [!CAUTION]
 > **You act on LrChonkCat's suggestions entirely at your own risk.** Many of them are destructive: they permanently delete edits, history, previews or even original photos, and cannot be undone. Read each one carefully, with its consequences, and make sure you understand it fully before you use it. If in doubt, do not do it. Back up your catalog **and your photos** first, and try it on a few photos before many.
 >
