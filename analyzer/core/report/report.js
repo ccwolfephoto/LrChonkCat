@@ -109,7 +109,11 @@
         radius: ["45%", "90%"],
         label: { show: false },
         itemStyle: { borderColor: getComputedStyle(document.body).backgroundColor, borderWidth: 2 },
-        data: slices.map((p) => ({ name: p.title, value: p.bytes, id: p.id, itemStyle: { color: color(p.slot) } })),
+        // Only a slice that opens looks clickable: a pointer, and growing under it.
+        data: slices.map((p) => ({
+          name: p.title, value: p.bytes, id: p.id, itemStyle: { color: color(p.slot) },
+          cursor: p.expands ? "pointer" : "default", emphasis: { scale: !!p.expands },
+        })),
       }],
     }, true);
 
