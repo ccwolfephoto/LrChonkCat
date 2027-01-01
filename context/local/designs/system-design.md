@@ -193,7 +193,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 - Each folder shows its **total** (including subfolders) and its **own** photos: purgeable bytes, bytes per photo, history bytes, step count, photos with history, average and largest bytes per photo, and share of the parent.
 - Drill down by clicking a folder. Drill up with breadcrumbs or an "Up" control, back to all root folders.
 - Folders are ranked by purgeable bytes. Total size mostly follows photo count, so it is not the default order.
-- A treemap or pie of the current folder's children sits above a sortable table. The folder's own photos appear as one entry, so the parts add up to the total.
+- A one-line strip of the current folder's children, each as wide as its share, sits above a sortable table. The folder's own photos appear as one entry, so the parts add up to the total.
 - A virtual copy counts in its master's folder. Photos with no resolvable folder go under "Unknown".
 - Folders come from `AgLibraryRootFolder`, `AgLibraryFolder` and `AgLibraryFile`, joined to `Adobe_images`*.
 - The whole folder tree with its totals goes into the HTML. Folders are the lowest level: the largest-photo figure shows whether one photo dominates, without listing photos.
@@ -204,7 +204,7 @@ Edit history is summed over the folder tree as LrC shows it, from root folder do
 One self-contained HTML file with data, CSS and chart library inlined. From Phase 8 the tabs are Overview, Findings, AI Data, Previews, History and Database Details; Overview keeps only the first three findings.
 
 1. **Overview:** pie of the total footprint by group, estimated purgeable size, findings ranked by purgeable size.
-2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a treemap.
+2. **Drill-down:** click through group, type, folder and subfolder, with breadcrumbs. Pies keep few slices and fold the rest into "Other". Folders use a one-line strip.
 3. **Edit history:** bytes and step counts, distribution of steps per photo, the folder rollup (section 10), capture years, and age of steps if recorded.
 4. **Previews:** standard, 1:1 and orphaned previews, and smart previews.
 5. **Database Details:** sortable table of every table and index (category, rows, pages, total, payload, unused bytes, average row size, percent of file) with the SQL used, plus page size, freelist count and journal mode.
