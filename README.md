@@ -4,7 +4,7 @@ A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's di
 
 A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, develop history and old backups. LrChonkCat measures them and writes a report that opens in your browser.
 
-<!-- screenshot: overview -->
+![The Overview tab: totals, a donut chart of where the space goes and a table of the same figures](docs/images/overview.png)
 
 ## What it does not do
 
@@ -45,7 +45,7 @@ To update, remove LrChonkCat in the Plug-in Manager and add the new version. To 
 
 In the Library module, choose **Library > Plug-in Extras > Analyze Catalog Size**.
 
-<!-- screenshot: plugin dialog -->
+<img src="docs/images/dialog.png" alt="The plugin dialog, with sections for how to analyze and what to analyze" width="550">
 
 **How to analyze:**
 
@@ -75,11 +75,27 @@ At the top:
 
 On the three folder tabs, each column is a folder, as wide as its share and colored by the kinds of data in it. Point at one for its sizes, and click one to see its subfolders.
 
-<!-- screenshot: findings -->
-<!-- screenshot: ai data -->
-<!-- screenshot: previews -->
-<!-- screenshot: history -->
-<!-- screenshot: database details -->
+**Findings:**
+
+![The Findings tab: sizes, steps and consequences for Denoise and Remove](docs/images/findings.png)
+
+**AI Data:**
+
+![The AI Data tab: sizes by kind, and a column for each folder](docs/images/ai.png)
+
+**Previews:**
+
+![The Previews tab: sizes by kind of preview, and a column for each folder](docs/images/previews.png)
+
+**History:**
+
+![The History tab: what each Clear History Steps choice would remove, by folder](docs/images/history.png)
+
+**Database Details:**
+
+![The Database Details tab: size and row count of each table and index](docs/images/database.png)
+
+Folder names in these pictures are replaced with numbers.
 
 ## What purging costs
 
