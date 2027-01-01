@@ -53,7 +53,7 @@
   data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
 
   const purgeable = data.findings.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
-  [["Total on disk", size(data.total_bytes)], ["Purgeable, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
+  [["Total on disk", size(data.total_bytes)], ["Purgeable at most, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
     const box = element("div", label, "muted");
     const big = element("b", value);
     big.style.color = "var(--text)";
@@ -344,13 +344,13 @@
   const inFolders = (e) => sum(e.bytes);
 
   // Sizes by kind; `short` heads the folder columns of the kinds.
-  function byKind(breakdown, kinds, short) {
+  function byKind(breakdown, kinds, short, purgeable = "Purgeable") {
     return breakdown && {
       heading: "By folder",
       measure: inFolders,
       sortBy: 2,
       summary(totals) {
-        totals.append(row(["Kind", "Size", "Purgeable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+        totals.append(row(["Kind", "Size", purgeable, "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
         breakdown.kinds.forEach((k, i) => {
           if (!k.entries) return;
           const [id, title] = kinds[i];
@@ -367,7 +367,7 @@
         return [
           ["Folder", (e) => e.name],
           ["Size", inFolders, size],
-          ["Purgeable", (e) => e.purgeable, size],
+          [purgeable, (e) => e.purgeable, size],
           ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
           ["Photos", (e) => e.photos, count],
         ];
@@ -416,7 +416,7 @@
   }
 
   showBreakdown("ai", data.ai, byKind(data.ai, data.ai_kinds,
-    ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"]));
+    ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"], "History cleanup"));
   showBreakdown("previews", data.previews, byKind(data.previews, data.preview_kinds, ["Standard", "1:1",
     "Removed photos", "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed",
     "Smart, other"]));

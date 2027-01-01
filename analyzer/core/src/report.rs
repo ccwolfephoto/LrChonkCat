@@ -226,6 +226,17 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
     for ((id, title, advice), kind) in ai::KINDS.into_iter().zip(&ai.kinds) {
         let mut found = finding(id, "ai_data", title, kind.bytes, advice);
         found.purgeable_bytes = Some(kind.purgeable);
+        // Removing the edit itself releases all of its data, not only what
+        // history alone still refers to.
+        if let Some(edit) = removable_edit(id) {
+            found.purgeable_bytes = Some(kind.bytes);
+            found.advice = format!(
+                "History cleanup alone: about {}. Also {edit}: up to {}. {advice}",
+                size(kind.purgeable),
+                size(kind.bytes)
+            )
+            .into();
+        }
         found.confidence = "medium";
         found.photo_count = kind.photos;
         found.folder_count = kind.folders;
@@ -239,6 +250,16 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
         on_disk.saturating_sub(entries),
         "Managed by Lightroom.",
     ));
+}
+
+/// How to remove the edit behind a kind of AI data, if the user can.
+fn removable_edit(id: &str) -> Option<&'static str> {
+    match id {
+        "ai_denoise" => Some("turning off Denoise"),
+        "ai_remove" | "ai_variations" => Some("deleting the Remove edits"),
+        "ai_masks" => Some("deleting the masks"),
+        _ => None,
+    }
 }
 
 /// One finding for each kind of preview data, or one for each folder if they

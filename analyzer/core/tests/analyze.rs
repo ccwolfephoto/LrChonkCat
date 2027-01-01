@@ -359,6 +359,20 @@ fn ai_data_is_split_by_kind_and_folder() {
         .sum();
     assert_eq!(found, on_disk);
 
+    // An AI edit the user can remove is purgeable in full.
+    let denoise = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["finding_id"] == "ai_denoise")
+        .unwrap();
+    assert_eq!(denoise["purgeable_bytes"], denoise["bytes"]);
+    let advice = denoise["advice"].as_str().unwrap();
+    assert!(
+        advice.contains("Also turning off Denoise: up to"),
+        "{advice}"
+    );
+
     // Each folder is its own entries plus its subfolders.
     let total = |f: &serde_json::Value| -> u64 {
         f["bytes"]

@@ -17,10 +17,10 @@ use std::path::Path;
 
 /// The kinds of AI data: identifier, title and advice.
 pub const KINDS: [(&str, &str, &str); 6] = [
-    ("ai_denoise", "AI: Denoise", "Turn off Denoise where you do not need it, clear the history that refers to it, then Optimize Catalog and restart Lightroom."),
-    ("ai_remove", "AI: Remove, applied patches", "Delete Remove edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom."),
-    ("ai_variations", "AI: Remove, other results", "Alternatives to the applied result. History cleanup releases only those that current settings no longer refer to."),
-    ("ai_masks", "AI: Masks", "Delete masks you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom."),
+    ("ai_denoise", "AI: Denoise", "Turn off Denoise where you do not need it, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom."),
+    ("ai_remove", "AI: Remove, applied patches", "Delete Remove edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom. This frees the alternative results too."),
+    ("ai_variations", "AI: Remove, other results", "These are alternatives to the applied result. Delete the Remove edit, use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This frees the applied patches too."),
+    ("ai_masks", "AI: Masks", "Delete masks you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom."),
     ("ai_other", "AI: Settings and other data", "Settings, depth maps and other data. History cleanup releases those that current settings no longer refer to."),
     ("ai_unreferenced", "AI: Nothing refers to it", "Run Optimize Catalog and restart Lightroom."),
 ];
