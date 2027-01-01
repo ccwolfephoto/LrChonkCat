@@ -33,6 +33,11 @@ pub struct Options {
     pub backups_dir: Option<PathBuf>,
     pub redact: bool,
     pub verify: bool,
+    /// Breakdowns that were not asked for. Sizes are measured all the same.
+    pub skip_ai_data: bool,
+    /// Covers smart previews too.
+    pub skip_previews: bool,
+    pub skip_history: bool,
 }
 
 /// How often a read that overlapped a change is retried.
@@ -62,14 +67,25 @@ fn analyze(options: &Options, catalog: &Path, run_dir: &RunDir) -> Result<&'stat
     // looking unreferenced.
     let mut data = catalog.as_os_str().to_owned();
     data.push("-data");
-    run_dir.progress(3, "Reading AI data")?;
-    let inputs = db::Inputs {
-        ai: ai::read_store(Path::new(&data), run_dir)?,
-        previews: match previews::read(catalog, options.mode, run_dir) {
+    let ai = if options.skip_ai_data {
+        None
+    } else {
+        run_dir.progress(3, "Reading AI data")?;
+        ai::read_store(Path::new(&data), run_dir)?
+    };
+    let previews = if options.skip_previews {
+        Ok(None)
+    } else {
+        match previews::read(catalog, options.mode, run_dir) {
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             // Sizes are still shown, without a breakdown.
             read => read.map_err(|e| e.to_string()),
-        },
+        }
+    };
+    let inputs = db::Inputs {
+        ai,
+        previews,
+        history: !options.skip_history,
     };
 
     let (database, unstable) = match options.mode {

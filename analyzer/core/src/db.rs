@@ -61,6 +61,8 @@ pub struct Inputs {
     pub ai: Option<ai::Store>,
     /// The error is why `previews.db` could not be read.
     pub previews: Result<Option<previews::Listing>, String>,
+    /// Whether to estimate what clearing history would purge, by folder.
+    pub history: bool,
 }
 
 /// The catalog category a table belongs to.
@@ -253,7 +255,9 @@ fn read(
 
     let history = optional(
         "history",
-        Some(history::breakdown(connection, run_dir)),
+        inputs
+            .history
+            .then(|| history::breakdown(connection, run_dir)),
         &mut problems,
     )?;
 

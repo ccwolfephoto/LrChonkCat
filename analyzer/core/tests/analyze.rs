@@ -49,6 +49,9 @@ impl Fixture {
             backups_dir: None,
             redact: false,
             verify: false,
+            skip_ai_data: false,
+            skip_previews: false,
+            skip_history: false,
         }
     }
 
@@ -753,4 +756,51 @@ fn history_of_twenty_thousand_photos_adds_up() {
     }
     assert_eq!(folder(&report, "Pictures")["photos"], 20000);
     assert_eq!(folder(&report, "Pictures")["purgeable"], 133 + 19997 * 200);
+}
+
+#[test]
+fn each_breakdown_can_be_left_out_without_changing_the_sizes() {
+    let fixture = ai_fixture();
+    // The history breakdown reads step names, which the AI tests have no use for.
+    Connection::open(&fixture.catalog)
+        .unwrap()
+        .execute_batch("ALTER TABLE Adobe_libraryImageDevelopHistoryStep ADD COLUMN name TEXT")
+        .unwrap();
+    let mut total = None;
+    for choice in 0..8 {
+        let mut options = fixture.options(&format!("out{choice}"), Mode::Snapshot);
+        options.skip_ai_data = choice & 1 != 0;
+        options.skip_previews = choice & 2 != 0;
+        options.skip_history = choice & 4 != 0;
+        run(&options).unwrap();
+        let report = report(&options.out);
+        let bytes = report["total_bytes"].as_u64().unwrap();
+        assert_eq!(*total.get_or_insert(bytes), bytes, "choice {choice}");
+        assert_eq!(report["ai"].is_null(), options.skip_ai_data);
+        assert_eq!(report["history"].is_null(), options.skip_history);
+        if options.skip_previews {
+            assert!(report["previews"].is_null());
+        }
+        let omits = report["overview_omits"].to_string();
+        assert_eq!(omits.contains("ai_data"), options.skip_ai_data, "{omits}");
+        assert_eq!(
+            omits.contains("smart_previews"),
+            options.skip_previews,
+            "{omits}"
+        );
+        let notes = report["notes"].to_string();
+        assert_eq!(notes.contains("not chosen"), choice != 0, "{notes}");
+        // A skipped breakdown is not reported as one that failed.
+        if options.skip_ai_data {
+            assert!(!notes.contains("AI data could not"), "{notes}");
+        }
+        let history = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["finding_id"] == "develop_history");
+        if let Some(history) = history {
+            assert_eq!(history["purgeable_bytes"].is_null(), options.skip_history);
+        }
+    }
 }

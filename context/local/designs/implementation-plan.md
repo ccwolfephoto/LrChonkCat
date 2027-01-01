@@ -120,11 +120,11 @@ Changes to the plugin dialog and report, made once all the data is collected, so
 
 The plugin dialog has three checkboxes, for the AI data, previews and history breakdowns. All are checked the first time, and the choice is remembered.
 
-- [ ] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
-- [ ] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
-- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the purgeable total leaves it out.
+- [x] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
+- [x] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
+- [x] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the purgeable total leaves it out.
 
-Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
+Skipping a breakdown does not remove its size: the footprint still measures every folder, and the total on disk and the Findings tab still count it. The overview's chart, table and top findings leave out unchosen AI data and previews. The report's headline gives the total analyzed, which leaves them out too, with the total on disk smaller beside it. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
 
 Exit: in all eight combinations, run from LrC, the footprint totals agree; a skipped breakdown has no tab; its store or database is not opened or copied, and skipped history queries do not run.
 

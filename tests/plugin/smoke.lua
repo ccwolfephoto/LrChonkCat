@@ -32,7 +32,12 @@ local function menuItem(case)
                 return { getPath = function() return case.catalog or '/tmp/Test Catalog.lrcat' end }
             end,
         },
-        LrBinding = { makePropertyTable = function() return {} end },
+        LrBinding = {
+            makePropertyTable = function()
+                seen.properties = {}
+                return seen.properties
+            end,
+        },
         LrDialogs = {
             attachErrorDialogToFunctionContext = function() end,
             message = function(message, info)
@@ -40,6 +45,8 @@ local function menuItem(case)
             end,
             presentModalDialog = function(dialog)
                 seen.title = dialog.title
+                -- What the user changes in the dialog.
+                for key, value in pairs(case.choose or {}) do seen.properties[key] = value end
                 return case.answer or 'ok'
             end,
         },
@@ -61,7 +68,7 @@ local function menuItem(case)
             child = function(path, name) return path .. '/' .. name end,
             getStandardFilePath = function() return temp end,
         },
-        LrPrefs = { prefsForPlugin = function() return {} end },
+        LrPrefs = { prefsForPlugin = function() return case.prefs or {} end },
         LrProgressScope = function()
             return {
                 isCanceled = function() return case.cancel == true end,
@@ -112,6 +119,22 @@ local seen = menuItem { binary = true, status = '2\nok\n\n' }
 assert(seen.title == 'LrChonkCat ' .. expected, 'unexpected title: ' .. tostring(seen.title))
 assert(seen.commands[1]:find("--catalog '/tmp/Test Catalog.lrcat'", 1, true), seen.commands[1])
 assert(opened(seen) and #seen.messages == 0, 'the report should open')
+
+assert(not seen.commands[1]:find('--skip', 1, true), 'every breakdown is made the first time')
+
+-- What is unchecked is skipped, and stays unchecked next time.
+local prefs = {}
+seen = menuItem { binary = true, status = '2\nok\n\n', prefs = prefs,
+    choose = { aiData = false, history = false } }
+for _, prefsRun in ipairs { seen, menuItem { binary = true, status = '2\nok\n\n', prefs = prefs } } do
+    local command = prefsRun.commands[1]
+    assert(command:find('--skip-ai-data', 1, true) and command:find('--skip-history', 1, true), command)
+    assert(not command:find('--skip-previews', 1, true), command)
+end
+
+prefs = {}
+menuItem { binary = true, answer = 'cancel', prefs = prefs, choose = { previews = false } }
+assert(prefs.previews == nil, 'a cancelled dialog should remember nothing')
 
 seen = menuItem { binary = true, answer = 'cancel' }
 assert(#seen.commands == 0, 'closing the dialog should run nothing')
