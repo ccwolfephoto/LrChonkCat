@@ -164,6 +164,8 @@ Design documents: [requirements](context/local/specifications/requirements.md), 
 
 Clinton C. Wolfe (ccwolfephoto)
 
+Created with Claude Code using the Claude Sonnet 5.6 model.
+
 ## License
 
 Copyright 2027 ccwolfephoto
