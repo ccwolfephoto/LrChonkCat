@@ -8,6 +8,7 @@ mod error;
 mod folders;
 mod history;
 mod previews;
+mod remedy;
 mod report;
 mod run_dir;
 mod snapshot;

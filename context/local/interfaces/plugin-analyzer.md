@@ -65,8 +65,8 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `purgeable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
 | `advice` | Steps the user can take |
-| `consequences` | What those steps mean for the workflow and data (Phase 8) |
-| `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` (Phase 8) |
+| `consequences` | What those steps mean for the workflow and data |
+| `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` |
 
 AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind. For `ai_denoise`, `ai_remove`, `ai_variations` and `ai_masks`, `purgeable_bytes` is the whole size, assuming the edit is removed, and the advice also gives what history cleanup alone releases. `report.json` keeps the history cleanup figure in `ai`.
 

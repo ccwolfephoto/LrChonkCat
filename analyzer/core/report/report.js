@@ -139,16 +139,39 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 
   // The whole list, and the first few of it on the overview.
+  // The mark has a word beside it, so color is not the only signal.
+  const gravities = {
+    none: ["⚪", "None", "nothing to do, or nothing changes"],
+    minor: ["🟢", "Minor", "Lightroom rebuilds it, with at most a short wait"],
+    moderate: ["🟡", "Moderate", "can be rebuilt with time, effort or connected drives"],
+    permanent: ["🔴", "Permanent", "something is lost for good"],
+  };
+  const mark = (gravity) => {
+    const [icon, label] = gravities[gravity];
+    const box = element("span");
+    const picture = element("span", `${icon} `);
+    picture.setAttribute("aria-hidden", "true");
+    box.append(picture, element("b", label));
+    return box;
+  };
   function listFindings(table, list) {
-    table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do"], [1, 2], true));
+    table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do", "Consequences"], [1, 2], true));
     list.forEach((f) => {
+      const cost = element("div");
+      cost.append(mark(f.gravity), ". ", f.consequences);
       table.append(row([
         f.title, size(f.bytes),
         f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
-        f.purgeable_bytes === null ? "" : f.confidence, f.advice,
+        f.purgeable_bytes === null ? "" : f.confidence, f.advice, cost,
       ], [1, 2]));
     });
   }
+  document.querySelectorAll(".gravity-key").forEach((key) => {
+    key.append("Consequences: ");
+    Object.entries(gravities).forEach(([gravity, [, , meaning]], i) => {
+      key.append(i ? " · " : "", mark(gravity), ` (${meaning})`);
+    });
+  });
   listFindings($("top-findings"), data.findings.slice(0, 3));
   listFindings($("all-findings"), data.findings);
   const tabOf = (page) => document.querySelector(`[data-page="${page}"]`);

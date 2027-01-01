@@ -44,6 +44,7 @@ table.folders { font-size: 12px; } table.folders th, table.folders td { padding-
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 500; }
+table.findings td:nth-child(5), table.findings td:nth-child(6) { width: 30%; min-width: 220px; }
 td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th[data-sort] { cursor: pointer; }
 tr[data-open] { cursor: pointer; } tr[data-open] td:first-child { text-decoration: underline; }
@@ -73,12 +74,14 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     <div class="side scroll"><table id="parts"></table></div>
   </div>
   <h2>Top findings, most purgeable first</h2>
-  <div class="scroll"><table id="top-findings"></table></div>
+  <p class="muted gravity-key"></p>
+  <div class="scroll"><table class="findings" id="top-findings"></table></div>
   <p class="crumbs"><button id="more-findings"></button></p>
 </section>
 <section id="findings" hidden>
   <h2>Findings, most purgeable first</h2>
-  <div class="scroll"><table id="all-findings"></table></div>
+  <p class="muted gravity-key"></p>
+  <div class="scroll"><table class="findings" id="all-findings"></table></div>
 </section>
 <section id="ai" hidden>
   <p class="muted">History cleanup is what only older history steps refer to, so Clear All History Steps

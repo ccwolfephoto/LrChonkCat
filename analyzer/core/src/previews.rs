@@ -6,6 +6,7 @@
 use crate::db::open_immutable;
 use crate::disk::beside;
 use crate::folders::{Breakdown, Tree};
+use crate::remedy::{nothing, remedy, Gravity, Remedy};
 use crate::run_dir::RunDir;
 use crate::snapshot::Snapshot;
 use crate::{Error, Mode};
@@ -14,18 +15,38 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
-/// The kinds of preview data: identifier, group, title and advice.
-pub const KINDS: [(&str, &str, &str, &str); 10] = [
-    ("preview_standard", "previews", "Previews: standard", "Needed for browsing. A smaller preview size or lower quality makes new ones smaller."),
-    ("preview_full", "previews", "Previews: 1:1", "Select the photos, then Library > Previews > Discard 1:1 Previews."),
-    ("preview_orphaned", "previews", "Previews: of removed photos", "Their photos are not in the catalog. Lightroom should remove them in time."),
-    ("preview_other", "previews", "Previews: other files", "Files the preview database does not list, such as versions Lightroom has yet to delete."),
-    ("preview_root_pixels", "previews", "Previews: small thumbnails", "Managed by Lightroom."),
-    ("preview_database", "previews", "Previews: database", "Managed by Lightroom."),
-    ("smart_online", "smart_previews", "Smart previews: original online", "Library > Previews > Discard Smart Previews. Keep them if you edit with the originals disconnected."),
-    ("smart_offline", "smart_previews", "Smart previews: original not found", "Keep these: they may be the only copy you can edit. If the originals are on a disconnected disk, connect it and run again."),
-    ("smart_orphaned", "smart_previews", "Smart previews: of removed photos", "Their photos are not in the catalog."),
-    ("smart_other", "smart_previews", "Smart previews: other files", "Managed by Lightroom."),
+/// The kinds of preview data: identifier, group, title and remedy.
+pub const KINDS: [(&str, &str, &str, Remedy); 10] = [
+    ("preview_standard", "previews", "Previews: standard", remedy(
+        "Optional: choose a smaller preview size or lower quality in Catalog Settings.",
+        Gravity::Minor,
+        "These are needed for browsing. New previews are smaller, and may look less sharp.",
+    )),
+    ("preview_full", "previews", "Previews: 1:1", remedy(
+        "Select the photos, then Library > Previews > Discard 1:1 Previews.",
+        Gravity::Minor,
+        "Lightroom builds them again when you zoom in, after a short wait. It needs the original or a smart preview.",
+    )),
+    ("preview_orphaned", "previews", "Previews: of removed photos", nothing(
+        "Nothing to do. Their photos are not in the catalog, and Lightroom should remove them in time.",
+    )),
+    ("preview_other", "previews", "Previews: other files", nothing(
+        "Nothing to do. These are files the preview database does not list, such as versions Lightroom has yet to delete.",
+    )),
+    ("preview_root_pixels", "previews", "Previews: small thumbnails", nothing("Nothing to do: managed by Lightroom.")),
+    ("preview_database", "previews", "Previews: database", nothing("Nothing to do: managed by Lightroom.")),
+    ("smart_online", "smart_previews", "Smart previews: original online", remedy(
+        "Library > Previews > Discard Smart Previews.",
+        Gravity::Moderate,
+        "You cannot edit these photos while their originals are disconnected. Building smart previews again takes time and needs the originals connected.",
+    )),
+    ("smart_offline", "smart_previews", "Smart previews: original not found", nothing(
+        "Keep these. If the originals are on a disconnected disk, connect it and run again.",
+    )),
+    ("smart_orphaned", "smart_previews", "Smart previews: of removed photos", nothing(
+        "Nothing to do: their photos are not in the catalog, and no way to remove these is known.",
+    )),
+    ("smart_other", "smart_previews", "Smart previews: other files", nothing("Nothing to do: managed by Lightroom.")),
 ];
 const STANDARD: usize = 0;
 const FULL: usize = 1;

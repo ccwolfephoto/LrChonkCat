@@ -4,6 +4,7 @@
 //! catalog's develop settings, history, snapshots and before-settings refer to
 //! those keys. The database is opened read-only, with its log kept elsewhere.
 use crate::folders::{Breakdown, Tree};
+use crate::remedy::{remedy, Gravity, Remedy};
 use crate::run_dir::RunDir;
 use crate::Error;
 use flate2::read::ZlibDecoder;
@@ -15,14 +16,38 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
-/// The kinds of AI data: identifier, title and advice.
-pub const KINDS: [(&str, &str, &str); 6] = [
-    ("ai_denoise", "AI: Denoise", "Turn off Denoise where you do not need it, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom."),
-    ("ai_remove", "AI: Remove, applied patches", "Delete Remove edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom. This frees the alternative results too."),
-    ("ai_variations", "AI: Remove, other results", "These are alternatives to the applied result. Delete the Remove edit, use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This frees the applied patches too."),
-    ("ai_masks", "AI: Masks", "Delete masks you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom."),
-    ("ai_other", "AI: Settings and other data", "Settings, depth maps and other data. History cleanup releases those that current settings no longer refer to."),
-    ("ai_unreferenced", "AI: Nothing refers to it", "Run Optimize Catalog and restart Lightroom."),
+/// The kinds of AI data: identifier, title and remedy.
+pub const KINDS: [(&str, &str, Remedy); 6] = [
+    ("ai_denoise", "AI: Denoise", remedy(
+        "Turn off Denoise where you do not need it, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+        Gravity::Permanent,
+        "Those photos lose noise reduction and their earlier history steps. Denoise can be run again while you have the original, but it takes time for each photo and the result may differ.",
+    )),
+    ("ai_remove", "AI: Remove, applied patches", remedy(
+        "Delete Remove edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom. This frees the alternative results too.",
+        Gravity::Permanent,
+        "What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove may need an internet connection and credits.",
+    )),
+    ("ai_variations", "AI: Remove, other results", remedy(
+        "These are alternatives to the applied result. Delete the Remove edit, use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This frees the applied patches too.",
+        Gravity::Permanent,
+        "What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result.",
+    )),
+    ("ai_masks", "AI: Masks", remedy(
+        "Delete masks you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+        Gravity::Permanent,
+        "The adjustments made through those masks are lost, with earlier history steps. A mask made again may not match, and brushed changes have to be painted again.",
+    )),
+    ("ai_other", "AI: Settings and other data", remedy(
+        "Use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This releases only what current settings no longer refer to.",
+        Gravity::Permanent,
+        "The cleared history steps are gone for good.",
+    )),
+    ("ai_unreferenced", "AI: Nothing refers to it", remedy(
+        "Run Optimize Catalog and restart Lightroom.",
+        Gravity::None,
+        "No photo should change, since nothing was found that uses this data.",
+    )),
 ];
 const COUNT: usize = KINDS.len();
 const OTHER: usize = 4;

@@ -367,6 +367,15 @@ fn ai_data_is_split_by_kind_and_folder() {
         .find(|f| f["finding_id"] == "ai_denoise")
         .unwrap();
     assert_eq!(denoise["purgeable_bytes"], denoise["bytes"]);
+    assert_eq!(denoise["gravity"], "permanent");
+    let consequences = denoise["consequences"].as_str().unwrap();
+    assert!(consequences.contains("Denoise"), "{consequences}");
+    // Every finding has steps and says what they cost.
+    for finding in report["findings"].as_array().unwrap() {
+        for field in ["advice", "consequences", "gravity"] {
+            assert!(!finding[field].as_str().unwrap().is_empty(), "{finding}");
+        }
+    }
     let advice = denoise["advice"].as_str().unwrap();
     assert!(
         advice.contains("Also turning off Denoise: up to"),

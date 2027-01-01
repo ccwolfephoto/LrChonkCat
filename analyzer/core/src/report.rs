@@ -5,6 +5,7 @@ use crate::disk::Disk;
 use crate::folders::Breakdown;
 use crate::history::{self, History};
 use crate::previews;
+use crate::remedy::{nothing, remedy, Gravity, Remedy};
 use crate::run_dir::{RunDir, FORMAT_VERSION};
 use crate::{Error, Mode, Options};
 use serde::Serialize;
@@ -27,6 +28,8 @@ struct Finding {
     purgeable_bytes: Option<u64>,
     confidence: &'static str,
     advice: Cow<'static, str>,
+    consequences: &'static str,
+    gravity: Gravity,
 }
 
 #[derive(Serialize)]
@@ -59,7 +62,7 @@ fn finding(
     kind: &'static str,
     title: &'static str,
     bytes: u64,
-    advice: &'static str,
+    remedy: Remedy,
 ) -> Finding {
     // Sizes are measured, so confidence is high unless there is an estimate to doubt.
     Finding {
@@ -71,28 +74,50 @@ fn finding(
         bytes,
         purgeable_bytes: None,
         confidence: "high",
-        advice: advice.into(),
+        advice: remedy.steps.into(),
+        consequences: remedy.consequences,
+        gravity: remedy.gravity,
     }
 }
 
-const CATALOG_TYPES: [(&str, &str, &str); 11] = [
-    ("develop_history", "Develop history", "Clear History Steps (Lightroom 16.0 or later), then run Optimize Catalog. It cannot be undone, so back up first."),
-    ("xmp", "XMP metadata copies", "A normal cost of each photo."),
-    ("develop_settings", "Develop settings", "A normal cost of each photo."),
-    ("before_settings", "Before settings", "No remedy is known."),
-    ("snapshots", "Develop snapshots", "Delete snapshots you do not use."),
-    ("faces", "Face data", "Part of People view."),
-    ("keywords", "Keywords", "Remove unused keywords."),
-    ("plugin_data", "Plug-in data", "Stored by plug-ins. Remove ones you no longer use."),
-    ("publish", "Publish services", "Remove publish services you no longer use."),
-    ("records", "Photo records and other tables", "Needed by the catalog."),
-    ("indexes", "Indexes", "Needed by the catalog."),
+const CATALOG_TYPES: [(&str, &str, Remedy); 11] = [
+    ("develop_history", "Develop history", remedy(
+        "Clear History Steps (Lightroom 16.0 or later), then run Optimize Catalog. Back up first.",
+        Gravity::Permanent,
+        "Clearing cannot be undone: you can no longer step back to the cleared edits. The step kept as last is the newest, which may not be the one you went back to.",
+    )),
+    ("xmp", "XMP metadata copies", nothing("Nothing to do: a normal cost of each photo.")),
+    ("develop_settings", "Develop settings", nothing("Nothing to do: a normal cost of each photo.")),
+    ("before_settings", "Before settings", nothing("Nothing to do: no remedy is known.")),
+    ("snapshots", "Develop snapshots", remedy(
+        "Delete snapshots you do not use.",
+        Gravity::Permanent,
+        "A deleted snapshot, and the version of the edit it saved, may not be recoverable.",
+    )),
+    ("faces", "Face data", nothing("Nothing to do: People view uses it.")),
+    ("keywords", "Keywords", remedy(
+        "Remove unused keywords.",
+        Gravity::Permanent,
+        "Removed keywords, with their synonyms and place in the list, have to be entered again.",
+    )),
+    ("plugin_data", "Plug-in data", remedy(
+        "Remove plug-ins you no longer use.",
+        Gravity::Permanent,
+        "What a plug-in recorded about your photos may be lost. It is not known how much space this frees.",
+    )),
+    ("publish", "Publish services", remedy(
+        "Remove publish services you no longer use.",
+        Gravity::Permanent,
+        "Lightroom may forget what was published through them, and setting one up again may not bring that back.",
+    )),
+    ("records", "Photo records and other tables", nothing("Nothing to do: needed by the catalog.")),
+    ("indexes", "Indexes", nothing("Nothing to do: needed by the catalog.")),
 ];
 
 fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
     let mut all = Vec::new();
     let mut accounted = 0;
-    for (id, title, advice) in CATALOG_TYPES {
+    for (id, title, remedy) in CATALOG_TYPES {
         let bytes: u64 = database
             .tables
             .iter()
@@ -100,7 +125,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
             .map(|t| t.total_bytes as u64)
             .sum();
         accounted += bytes;
-        let mut found = finding(id, "catalog", title, bytes, advice);
+        let mut found = finding(id, "catalog", title, bytes, remedy);
         if let (true, Some(history)) = (id == "develop_history", &database.history) {
             estimate_history(history, &mut found);
         }
@@ -114,7 +139,11 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "catalog",
         "Free pages",
         free,
-        "Run Optimize Catalog.",
+        remedy(
+            "Run Optimize Catalog.",
+            Gravity::None,
+            "Nothing is lost. Lightroom is busy while it runs.",
+        ),
     );
     free_pages.purgeable_bytes = Some(free);
     all.push(free_pages);
@@ -125,7 +154,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "catalog",
         "Unclassified",
         disk.lrcat.saturating_sub(accounted),
-        "Database overhead not attributed to any table.",
+        nothing("Nothing to do: database overhead not attributed to any table."),
     ));
     // Pages not yet written to the catalog file are counted in their tables above,
     // so take them off the WAL to keep the total equal to what is on disk.
@@ -135,7 +164,11 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "wal",
         "Write-ahead log",
         disk.wal.saturating_sub(in_wal),
-        "Quit Lightroom normally.",
+        remedy(
+            "Quit Lightroom normally.",
+            Gravity::None,
+            "Nothing is lost: pending changes are written into the catalog.",
+        ),
     ));
     ai_findings(database.ai.as_ref(), disk.ai_data, &mut all);
     preview_findings(database.previews.as_ref(), disk, &mut all);
@@ -144,21 +177,25 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "other",
         "Helper data",
         disk.helper,
-        "Managed by Lightroom.",
+        nothing("Nothing to do: managed by Lightroom."),
     ));
     all.push(finding(
         "sync",
         "other",
         "Sync data",
         disk.sync,
-        "Managed by Lightroom.",
+        nothing("Nothing to do: managed by Lightroom."),
     ));
     let mut backups = finding(
         "backups",
         "backups",
         "Catalog backups",
         disk.backups,
-        "Delete old backups. The estimate keeps the newest one.",
+        remedy(
+            "Delete old backups. The estimate keeps the newest one.",
+            Gravity::Permanent,
+            "You can no longer return to the catalog as it was when a deleted backup was made.",
+        ),
     );
     backups.purgeable_bytes = Some(disk.old_backups);
     backups.confidence = "medium";
@@ -218,22 +255,27 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
             "ai_data",
             "AI data (Denoise, Remove, masks)",
             on_disk,
-            "Delete AI edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom.",
+            remedy(
+                "Delete AI edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+                Gravity::Permanent,
+                "The deleted edits and earlier history steps are lost. Making an AI edit again takes time and may not give the same result.",
+            ),
         ));
         return;
     };
     let mut entries = 0;
-    for ((id, title, advice), kind) in ai::KINDS.into_iter().zip(&ai.kinds) {
-        let mut found = finding(id, "ai_data", title, kind.bytes, advice);
+    for ((id, title, remedy), kind) in ai::KINDS.into_iter().zip(&ai.kinds) {
+        let mut found = finding(id, "ai_data", title, kind.bytes, remedy);
         found.purgeable_bytes = Some(kind.purgeable);
         // Removing the edit itself releases all of its data, not only what
         // history alone still refers to.
         if let Some(edit) = removable_edit(id) {
             found.purgeable_bytes = Some(kind.bytes);
             found.advice = format!(
-                "History cleanup alone: about {}. Also {edit}: up to {}. {advice}",
+                "History cleanup alone: about {}. Also {edit}: up to {}. {}",
                 size(kind.purgeable),
-                size(kind.bytes)
+                size(kind.bytes),
+                remedy.steps
             )
             .into();
         }
@@ -248,7 +290,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
         "ai_data",
         "AI: Database files and overhead",
         on_disk.saturating_sub(entries),
-        "Managed by Lightroom.",
+        nothing("Nothing to do: managed by Lightroom."),
     ));
 }
 
@@ -271,19 +313,27 @@ fn preview_findings(breakdown: Option<&Breakdown>, disk: &Disk, all: &mut Vec<Fi
             "previews",
             "Previews",
             disk.previews,
-            "Discard 1:1 previews, or lower preview size or quality.",
+            remedy(
+                "Discard 1:1 previews, or lower preview size or quality.",
+                Gravity::Minor,
+                "Lightroom builds previews again when it needs them, after a wait. Lower quality may look less sharp.",
+            ),
         ));
         all.push(finding(
             "smart_previews",
             "smart_previews",
             "Smart previews",
             disk.smart_previews,
-            "Discard them where the original photos are online.",
+            remedy(
+                "Discard them where the original photos are online.",
+                Gravity::Moderate,
+                "You cannot edit those photos while their originals are disconnected. Building smart previews again takes time.",
+            ),
         ));
         return;
     };
-    for ((id, group, title, advice), kind) in previews::KINDS.into_iter().zip(&breakdown.kinds) {
-        let mut found = finding(id, group, title, kind.bytes, advice);
+    for ((id, group, title, remedy), kind) in previews::KINDS.into_iter().zip(&breakdown.kinds) {
+        let mut found = finding(id, group, title, kind.bytes, remedy);
         if kind.purgeable > 0 {
             found.purgeable_bytes = Some(kind.purgeable);
             // There is no known way to remove the previews of removed photos.

@@ -142,10 +142,10 @@ Exit: neither old word is left in the report, its output files or the user docum
 
 The findings table gets a "Consequences" column. "What you can do" holds only the steps to take. "Consequences" says what taking them means for the workflow and the data: what is lost, whether it can be rebuilt and at what cost, and what stops working until then.
 
-- [ ] Split the text of every finding in two, including the findings used when there is no breakdown.
-- [ ] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
+- [x] Split the text of every finding in two, including the findings used when there is no breakdown.
+- [x] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
 - [ ] Check each consequence in LrC on the scratch catalog, or say in the text that it is not certain.
-- [ ] Where there is nothing to do, say so, and leave no consequence implied.
+- [x] Where there is nothing to do, say so, and leave no consequence implied.
 
 Each consequence starts with an emoji and a short label for how serious it is, so that color is not the only signal:
 
@@ -156,8 +156,8 @@ Each consequence starts with an emoji and a short label for how serious it is, s
 | 🟡 Moderate | Can be rebuilt, but takes real time, effort or connected drives, or limits work until then | Discarding smart previews of offline originals |
 | 🔴 Permanent | Something is lost for good | Clearing history steps |
 
-- [ ] Grade every finding by its worst outcome, taking the higher grade when unsure.
-- [ ] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
+- [x] Grade every finding by its worst outcome, taking the higher grade when unsure.
+- [x] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
 
 Exit: every finding has steps and consequences; no consequence text is left among the steps; the table is readable at a laptop's window width.
 
