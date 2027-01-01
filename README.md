@@ -50,11 +50,27 @@ You need macOS and Lightroom Classic from Adobe Creative Cloud.
 
 The analyzer program inside the plugin is **not signed with an Apple Developer ID or notarized by Apple**, so macOS blocks it the first time. Only allow it if you downloaded the zip from this project's [Releases page](https://github.com/ccwolfephoto/LrChonkCat/releases).
 
-1. In Lightroom, run **Library > Plug-in Extras > Analyze Catalog Size**. macOS says that it could not verify that “chonkcat” is free of malware. Click **Done**, not **Move to Trash**.
-2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
-3. Next to the message about `chonkcat`, click **Open Anyway**.
-4. Confirm when asked again, then authenticate with your password or Touch ID.
-5. Run **Analyze Catalog Size** again.
+1. In Lightroom, run **Library > Plug-in Extras > Analyze Catalog Size**. macOS says that “chonkcat” was not opened. Click **Done**, not **Move to Trash**.
+
+   <img src="docs/images/macos-not-opened.png" alt="macOS message: chonkcat Not Opened, with the buttons Move to Trash and Done" width="260">
+
+   Lightroom then says that the analyzer did not run. Click **OK**.
+
+   <img src="docs/images/macos-did-not-run.png" alt="Lightroom message: The analyzer did not run" width="260">
+
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the message about `chonkcat`, click **Allow Anyway**. Some versions of macOS call this button **Open Anyway**.
+
+   <img src="docs/images/macos-security.png" alt="The Security section: chonkcat was blocked to protect your Mac, with the button Allow Anyway" width="560">
+
+3. macOS asks whether to open “chonkcat”. If it does not ask by itself, run **Analyze Catalog Size** again. Click **Open Anyway**.
+
+   <img src="docs/images/macos-open.png" alt="macOS message: Open chonkcat? with the buttons Move to Trash, Open Anyway and Done" width="260">
+
+4. Confirm with Touch ID, or click **Use Password…** and enter an administrator’s name and password.
+
+   <img src="docs/images/macos-authenticate.png" alt="macOS asks for Touch ID or a password" width="260">
+
+5. Run **Analyze Catalog Size** again, if the report has not opened.
 
 You only do this once: later runs need none of these steps. A new version of the plugin is likely to need it again.
 
