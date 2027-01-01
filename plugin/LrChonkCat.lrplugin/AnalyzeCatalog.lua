@@ -28,34 +28,49 @@ local function read(path)
     end
 end
 
-local function chooseMode(context, catalogPath)
+-- Returns the mode and which breakdowns to make, or nothing if cancelled.
+local function chooseOptions(context, catalogPath)
     local prefs = LrPrefs.prefsForPlugin()
     local properties = LrBinding.makePropertyTable(context)
     properties.mode = prefs.mode or 'snapshot'
+    -- Every breakdown is made until the user says otherwise.
+    for _, breakdown in ipairs(Analyzer.BREAKDOWNS) do
+        properties[breakdown.key] = prefs[breakdown.key] ~= false
+    end
 
     local f = LrView.osFactory()
+    local contents = {
+        bind_to_object = properties,
+        spacing = f:control_spacing(),
+        f:static_text { title = 'Catalog: ' .. catalogPath },
+        f:radio_button {
+            title = 'Analyze a temporary copy (recommended)',
+            value = LrView.bind 'mode',
+            checked_value = 'snapshot',
+        },
+        f:radio_button {
+            title = 'Read the catalog file directly, without the most recent changes',
+            value = LrView.bind 'mode',
+            checked_value = 'live',
+        },
+        f:static_text { title = 'Break down by kind and folder:' },
+    }
+    for _, breakdown in ipairs(Analyzer.BREAKDOWNS) do
+        table.insert(contents, f:checkbox { title = breakdown.title, value = LrView.bind(breakdown.key) })
+    end
     local result = LrDialogs.presentModalDialog {
         title = title,
         actionVerb = 'Analyze',
-        contents = f:column {
-            bind_to_object = properties,
-            spacing = f:control_spacing(),
-            f:static_text { title = 'Catalog: ' .. catalogPath },
-            f:radio_button {
-                title = 'Analyze a temporary copy (recommended)',
-                value = LrView.bind 'mode',
-                checked_value = 'snapshot',
-            },
-            f:radio_button {
-                title = 'Read the catalog file directly, without the most recent changes',
-                value = LrView.bind 'mode',
-                checked_value = 'live',
-            },
-        },
+        contents = f:column(contents),
     }
     if result == 'ok' then
         prefs.mode = properties.mode
-        return properties.mode
+        local choices = {}
+        for _, breakdown in ipairs(Analyzer.BREAKDOWNS) do
+            choices[breakdown.key] = properties[breakdown.key]
+            prefs[breakdown.key] = properties[breakdown.key]
+        end
+        return properties.mode, choices
     end
 end
 
@@ -69,7 +84,7 @@ end
 
 -- Runs the analyzer while showing its progress. Returns the run folder, the exit
 -- status and whether the user cancelled.
-local function analyze(context, binary, catalogPath, mode)
+local function analyze(context, binary, catalogPath, mode, choices)
     local runDir = newRunDir()
     local progress = LrProgressScope { title = 'Analyzing catalog size', functionContext = context }
     local finished, cancelled = false, false
@@ -90,7 +105,7 @@ local function analyze(context, binary, catalogPath, mode)
         end
     end)
 
-    local exit = LrTasks.execute(Analyzer.command(binary, catalogPath, runDir, mode))
+    local exit = LrTasks.execute(Analyzer.command(binary, catalogPath, runDir, mode, choices))
     finished = true
     progress:done()
     return runDir, exit, cancelled
@@ -114,10 +129,10 @@ local function run(context)
     end
 
     local catalogPath = LrApplication.activeCatalog():getPath()
-    local mode = chooseMode(context, catalogPath)
+    local mode, choices = chooseOptions(context, catalogPath)
     if not mode then return end
 
-    local runDir, exit, cancelled = analyze(context, binary, catalogPath, mode)
+    local runDir, exit, cancelled = analyze(context, binary, catalogPath, mode, choices)
     local code, message = Analyzer.parseStatus(read(LrPathUtils.child(runDir, 'status.txt')))
 
     if code == 'ok' or code == 'ok_partial' or code == 'ok_unstable' then

@@ -9,14 +9,28 @@ function Analyzer.quote(argument)
     return "'" .. argument:gsub("'", "'\\''") .. "'"
 end
 
-function Analyzer.command(binary, catalog, runDir, mode)
+-- The breakdowns that can be left out, in the order the dialog lists them.
+Analyzer.BREAKDOWNS = {
+    { key = 'aiData', flag = '--skip-ai-data', title = 'AI data (Denoise, Remove, masks)' },
+    { key = 'previews', flag = '--skip-previews', title = 'Previews and smart previews' },
+    { key = 'history', flag = '--skip-history', title = 'Develop history' },
+}
+
+-- `choices` says which breakdowns to make; any it does not set to false is made.
+function Analyzer.command(binary, catalog, runDir, mode, choices)
     local quote = Analyzer.quote
-    return table.concat({
+    local words = {
         quote(binary), 'analyze',
         '--catalog', quote(catalog),
         '--out', quote(runDir),
         '--mode', mode == 'live' and 'live' or 'snapshot',
-    }, ' ')
+    }
+    for _, breakdown in ipairs(Analyzer.BREAKDOWNS) do
+        if choices and choices[breakdown.key] == false then
+            table.insert(words, breakdown.flag)
+        end
+    end
+    return table.concat(words, ' ')
 end
 
 -- Returns the code and message in status.txt, or nil if there is no usable status.

@@ -10,9 +10,9 @@ chonkcat analyze --catalog <path.lrcat> --out <run-dir>
                  [--backups-dir <path>]    default: "Backups" beside the catalog
                  [--redact]                replace paths and names in report files
                  [--verify]                run quick_check (slow)
-                 [--skip-ai-data]          no AI data breakdown (Phase 8)
-                 [--skip-previews]         no previews or smart previews breakdown (Phase 8)
-                 [--skip-history]          no history breakdown (Phase 8)
+                 [--skip-ai-data]          no AI data breakdown
+                 [--skip-previews]         no previews or smart previews breakdown
+                 [--skip-history]          no history breakdown
 ```
 
 `<run-dir>` is a new or empty folder for each run, outside the catalog folder. It may already hold `cancel`.

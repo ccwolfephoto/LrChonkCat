@@ -33,6 +33,15 @@ enum Command {
         /// Run SQLite's quick_check (slow)
         #[arg(long)]
         verify: bool,
+        /// Do not break AI data down by kind and folder
+        #[arg(long)]
+        skip_ai_data: bool,
+        /// Do not break previews and smart previews down
+        #[arg(long)]
+        skip_previews: bool,
+        /// Do not estimate purgeable develop history by folder
+        #[arg(long)]
+        skip_history: bool,
     },
 }
 
@@ -51,6 +60,9 @@ fn main() -> ExitCode {
         backups_dir,
         redact,
         verify,
+        skip_ai_data,
+        skip_previews,
+        skip_history,
     } = Cli::parse().command;
     let mode = match mode {
         ModeArg::Snapshot => Mode::Snapshot,
@@ -63,6 +75,9 @@ fn main() -> ExitCode {
         backups_dir,
         redact,
         verify,
+        skip_ai_data,
+        skip_previews,
+        skip_history,
     };
     match run(&options) {
         Ok(status) => {

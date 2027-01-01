@@ -271,7 +271,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
             "AI data (Denoise, Remove, masks)",
             on_disk,
             remedy(
-                "1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose AI edits you do not need.\n3. In Develop, turn off or delete those edits.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.",
+                "1. In Catalog, click All Photographs. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose AI edits you do not need.\n3. In Develop, turn off or delete those edits.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.",
                 Gravity::Permanent,
                 "The deleted edits and earlier history steps are lost. Making an AI edit again takes time and may not give the same result.",
             ),
@@ -388,14 +388,31 @@ pub fn write(
         ));
     }
 
-    if database.ai.is_none() && disk.ai_data > 0 {
+    let skipped: Vec<&str> = [
+        (options.skip_ai_data, "AI data"),
+        (options.skip_previews, "previews"),
+        (options.skip_history, "history"),
+    ]
+    .into_iter()
+    .filter_map(|(skip, name)| skip.then_some(name))
+    .collect();
+    if !skipped.is_empty() {
+        notes.push(format!(
+            "Breakdowns not chosen for this run: {}. Their tabs are left out, and the purgeable total does not include them.",
+            skipped.join(", ")
+        ));
+    }
+    if database.ai.is_none() && disk.ai_data > 0 && !options.skip_ai_data {
         notes.push("The AI data could not be broken down, so only its total size is shown.".into());
     }
     // An error can name a file, so the reasons are left out of a redacted report.
     if !options.redact {
         notes.append(&mut database.problems);
     }
-    if database.previews.is_none() && disk.previews + disk.smart_previews > 0 {
+    if database.previews.is_none()
+        && disk.previews + disk.smart_previews > 0
+        && !options.skip_previews
+    {
         notes.push(
             "The previews could not be broken down, so only their total sizes are shown.".into(),
         );
