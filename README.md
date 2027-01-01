@@ -4,8 +4,6 @@ A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's di
 
 A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, develop history and old backups. LrChonkCat measures them and writes a report that opens in your browser.
 
-![The Overview tab: totals, a donut chart of where the space goes and a table of the same figures](docs/images/overview.png)
-
 ## What it does not do
 
 - **It is read-only.** It never changes, deletes or optimizes anything in your catalog or the files beside it. You act on the report yourself, in Lightroom.
@@ -74,6 +72,10 @@ At the top:
 | 🗃️ Database Details | Size and row count of every table and index in the catalog, with the SQL used. |
 
 On the three folder tabs, each column is a folder, as wide as its share and colored by the kinds of data in it. Point at one for its sizes, and click one to see its subfolders.
+
+**Overview:**
+
+![The Overview tab: totals, a donut chart of where the space goes and a table of the same figures](docs/images/overview.png)
 
 **Findings:**
 
