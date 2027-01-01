@@ -2,14 +2,16 @@
 
 A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's disk space goes, how much of it you could purge, which folders hold it, and what purging it would cost you.
 
-A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, develop history and old backups. LrChonkCat measures them and writes a report that opens in your browser.
+A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, and develop history. LrChonkCat measures them and writes a report that opens in your browser.
 
-**LrChonkCat only makes suggestions. It takes no action on its own:** it never changes or deletes anything. If you decide to follow a suggestion, you carry out its steps yourself, by hand, in Lightroom.
+You can use the report to explore exactly **what** is taking up space, and **where** it is coming from (which folder).
+
+In adition, LrChonkCat will make suggestions (findings) that you may choose to follow. **LrChonkCat only makes suggestions in a HTML report. It takes no action on its own:** it never changes or deletes anything. If you decide to follow a suggestion, you carry out its steps yourself, by hand, in Lightroom.
 
 > [!CAUTION]
-> **You act on LrChonkCat's suggestions entirely at your own risk.** Many of them are destructive: they permanently delete edits, history, previews or even original photos, and cannot be undone. Read each one carefully, with its consequences, and make sure you understand it fully before you use it. If in doubt, do not do it. Back up your catalog **and your photos** first, and try it on a few photos before many.
+> **You may choose to act on LrChonkCat's suggestions entirely at your own risk.** Many of the suggestions are destructive: they permanently delete edits, history, previews or even original photos, and cannot be undone. Read each one carefully, with its consequences, and make sure you understand it fully before you manually follow the instructions. If in doubt, do not do it. Back up your catalog **and your photos** first, and try it on a few photos before many.
 >
-> The suggestions have not all been tried in Lightroom, and the figures are estimates. LrChonkCat comes with no warranty of any kind; see the [license](LICENSE).
+> The suggestions have not all been thoroughly tried in Lightroom, may not be appropriate in all situations, and the figures are estimates. LrChonkCat comes with no warranty of any kind; see the [license](LICENSE).
 
 ## What it does not do
 
@@ -41,7 +43,7 @@ You only do this once: later runs need none of these steps. A new version of the
 **If there is no Open Anyway button**, remove the download mark from the plugin folder. In Terminal, type the following with a space at the end, drag `LrChonkCat.lrplugin` onto the window, and press Return:
 
 ```sh
-xattr -dr com.apple.quarantine 
+xattr -dr com.apple.quarantine
 ```
 
 To update, remove LrChonkCat in the Plug-in Manager and add the new version. To uninstall, remove it there and delete the folder.
