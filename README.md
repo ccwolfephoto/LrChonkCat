@@ -1,69 +1,124 @@
 # LrChonkCat
 
-A disk space analyzer for Adobe Lightroom Classic. It aims to show where Lightroom's disk space goes, how much of it you can get back, and which folders are responsible.
+A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's disk space goes, how much of it you could purge, which folders hold it, and what purging it would cost you.
 
-> **Status: early development.** On macOS the plugin reports the disk space used by the catalog, its tables and the folders beside it, and breaks AI data, previews and smart previews down by kind and folder. It estimates what clearing develop history would purge, by folder. Some of what follows is still planned.
+A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, develop history and old backups. LrChonkCat measures them and writes a report that opens in your browser.
 
-To try it, follow the [install guide](packaging/INSTALL.md) with a zip from [Releases](https://github.com/ccwolfephoto/LrChonkCat/releases), or add `plugin/LrChonkCat.lrplugin` from a clone of this repository.
+<!-- screenshot: overview -->
 
-## Planned features
+## What it does not do
 
-- **One menu item** in Lightroom Classic that runs the analysis.
-- **A graphical report** in your browser, viewable offline, with pie charts and drill-down.
-- **The whole footprint:** AI data, the catalog file, previews, smart previews and backups, ranked by what you can purge.
-- **Folder summaries** over your Lightroom folder tree. Folders are the finest level of detail.
-- **A Database Details view** with per-table and per-index SQLite statistics and the SQL behind them.
+- **It is read-only.** It never changes, deletes or optimizes anything in your catalog or the files beside it. You act on the report yourself, in Lightroom.
+- **It does not use the network.** The report is a single file that works offline.
+- **It does not measure your photo files.** It measures the catalog and what Lightroom keeps beside it.
 
-## How it will work
+## Install
 
-A small Lua plugin starts a Rust program, which reads the catalog and writes an HTML report.
+You need macOS and Lightroom Classic from Adobe Creative Cloud.
+
+1. Open the [Releases page](https://github.com/ccwolfephoto/LrChonkCat/releases) and, under the latest release, download the file named `LrChonkCat-….zip`.
+2. Unzip it and move the folder somewhere you will keep it. Lightroom runs the plugin from there, so do not leave it in Downloads if you clear that out.
+3. In Lightroom Classic, open **File > Plug-in Manager** and click **Add**.
+4. Choose `LrChonkCat.lrplugin` inside the folder.
+
+### Allow the analyzer to run
+
+The analyzer program inside the plugin is **not signed with an Apple Developer ID or notarized by Apple**, so macOS blocks it the first time. Only allow it if you downloaded the zip from this project's [Releases page](https://github.com/ccwolfephoto/LrChonkCat/releases).
+
+1. In Lightroom, run **Library > Plug-in Extras > Analyze Catalog Size**. macOS says that it could not verify that “chonkcat” is free of malware. Click **Done**, not **Move to Trash**.
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Next to the message about `chonkcat`, click **Open Anyway**.
+4. Confirm when asked again, then authenticate with your password or Touch ID.
+5. Run **Analyze Catalog Size** again.
+
+You only do this once for each version of the plugin.
+
+**If there is no Open Anyway button**, remove the download mark from the plugin folder. In Terminal, type the following with a space at the end, drag `LrChonkCat.lrplugin` onto the window, and press Return:
+
+```sh
+xattr -dr com.apple.quarantine 
+```
+
+To update, remove LrChonkCat in the Plug-in Manager and add the new version. To uninstall, remove it there and delete the folder.
+
+## Run it
+
+In the Library module, choose **Library > Plug-in Extras > Analyze Catalog Size**.
+
+<!-- screenshot: plugin dialog -->
+
+**How to analyze:**
+
+- **Analyze a temporary copy** (recommended) includes your most recent changes. The copy is deleted afterwards. It may need free disk space.
+- **Read the catalog file directly** makes no copy, but misses changes that Lightroom has not yet written into the file.
+
+**What to analyze:** AI data, previews and smart previews, and develop history are each optional, and your choice is remembered. Leaving out AI data saves the most time. On a catalog with 21 GB of data, a full run took about 35 seconds, and about 12 without AI data.
+
+Click **Analyze**. The report opens in your browser.
+
+## Read the report
+
+At the top:
+
+- **Total analyzed** is the size of what this run looked into.
+- **Purgeable at most** is an upper estimate of what you could free. Much of it means giving something up.
+- **Total on disk** includes what you chose not to analyze.
+
+| Tab | What it shows |
+|---|---|
+| 📊 Overview | A chart of where the space goes, and the three findings with the most to purge. Click a slice to see what is in it. |
+| 📋 Findings | Every kind of data: its size, how much is purgeable, the steps to purge it and their consequences. Data there is nothing to do about is listed separately. |
+| 📁 AI Data | Denoise, Remove, masks and other AI data, by kind and folder. |
+| 📁 Previews | Standard and 1:1 previews and smart previews, by kind and folder. |
+| 📁 History | What each **Clear History Steps** choice would remove, by folder. |
+| 🗃️ Database Details | Size and row count of every table and index in the catalog, with the SQL used. |
+
+On the three folder tabs, each column is a folder, as wide as its share and colored by the kinds of data in it. Point at one for its sizes, and click one to see its subfolders.
+
+<!-- screenshot: findings -->
+<!-- screenshot: ai data -->
+<!-- screenshot: previews -->
+<!-- screenshot: history -->
+<!-- screenshot: database details -->
+
+## What purging costs
+
+**Back up your catalog before you act on the report.** Each finding is marked by the worst that can happen:
+
+| Mark | Meaning |
+|---|---|
+| ⚪ None | Nothing to do, or nothing changes |
+| 🟢 Minor | Lightroom rebuilds it, with at most a short wait |
+| 🟡 Moderate | It can be rebuilt with time, effort or connected drives |
+| 🔴 Permanent | Something is lost for good |
+
+Much of the largest space is usually 🔴. Turning off Denoise, deleting Remove edits or masks, and clearing history give up work that you may not be able to get back. Some findings offer to keep the look of a photo as a JPEG and delete the raw file. That deletes your original: copy it elsewhere first if you may ever want it.
+
+The space inside the catalog returns only after **File > Optimize Catalog**. AI data also needs Lightroom to be restarted.
+
+## Supported versions and known limits
+
+- **macOS only.** Windows is planned.
+- **Lightroom Classic 16.1** is the version it has been tested with. **Clear History Steps** needs 16.0 or later. The Mac App Store build is not supported.
+- The release is built for Apple silicon and Intel, and has been tested on Apple silicon.
+- Adobe does not document the catalog's layout. A future version could change it, and then the report may show total sizes without breakdowns.
+- Purgeable figures are estimates. The AI figures assume you remove the edit, and have not been tested for photos with snapshots or virtual copies.
+- The history estimate has not been tested with publish, print or tethered capture steps.
+- Backups are measured only in the `Backups` folder beside the catalog.
+- A catalog on an external drive has not been tested.
+- Check the menu and filter names in the report's steps against your version of Lightroom.
+
+## Privacy
+
+A report contains your folder names and paths. Check it before you share it.
+
+## Development
+
+A Lua plugin starts a Rust program, which reads the catalog and writes the report.
 
 ```
 Lightroom Classic ─▶ plugin (Lua) ─▶ analyzer (Rust) ─▶ report in your browser
 ```
-
-The analyzer works on a temporary copy of the catalog by default. An optional live mode reads the catalog file directly, without the most recent changes that Lightroom has not yet written into it.
-
-## Safety and privacy
-
-- The analyzer never writes to your catalog or the files beside it.
-- It is read-only: nothing is changed, deleted or optimized for you. You act on the report in Lightroom.
-- No network access.
-- Reports contain folder names and paths. Check them before sharing.
-
-## Platforms
-
-| Platform | Status |
-|---|---|
-| macOS (Apple silicon and Intel) | First target |
-| Windows x64 | Later |
-
-The target is Lightroom Classic 16.1. The minimum supported version is not yet decided. The Mac App Store build is not supported.
-
-## Roadmap
-
-| Phase | Work |
-|---|---|
-| 0 | Plugin launch check |
-| 1 | Spike: AI data |
-| 2 | Release pipeline |
-| 3 | Footprint report, run from the plugin |
-| 4 | Spike: previews and other assumptions |
-| 5 | AI data breakdown |
-| 6 | Previews breakdown |
-| 7 | Purgeable history |
-| 8 | UI tweaks |
-| 9 | Windows support |
-| 10 | macOS signing and notarization |
-
-## Documentation
-
-- [Requirements](context/local/specifications/requirements.md)
-- [System design](context/local/designs/system-design.md)
-- [Plugin and analyzer interface](context/local/interfaces/plugin-analyzer.md)
-- [Implementation plan](context/local/designs/implementation-plan.md)
-
-## Development
 
 To test everything outside Lightroom, and to build the analyzer and a zip in `dist/`:
 
@@ -74,14 +129,18 @@ brew install luajit luacheck
 ./scripts/package.py
 ```
 
+To use a clone in Lightroom, build the analyzer, then add `plugin/LrChonkCat.lrplugin` in the Plug-in Manager.
+
 To release, tag a commit on `main` and push the tag. CI does the rest.
 
 ```sh
-git tag v0.1.0 origin/main
-git push origin v0.1.0
+git tag vX.Y.Z origin/main
+git push origin vX.Y.Z
 ```
 
 The analyzer needs a Rust toolchain; see [analyzer/README.md](analyzer/README.md). The Lightroom Classic SDK is not included in this repository; download it from the [Adobe Developer Console](https://developer.adobe.com/console/servicesandapis) and unzip it under `context/reference-repos/`, which Git ignores.
+
+Design documents: [requirements](context/local/specifications/requirements.md), [system design](context/local/designs/system-design.md), [plugin and analyzer interface](context/local/interfaces/plugin-analyzer.md) and [implementation plan](context/local/designs/implementation-plan.md).
 
 ## Author
 
