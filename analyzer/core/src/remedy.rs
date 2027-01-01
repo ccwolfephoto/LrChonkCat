@@ -1,6 +1,20 @@
 //! What the user can do about a finding, and what doing it costs them.
 use serde::Serialize;
 
+/// Steps to discard the smart previews of originals that are online.
+macro_rules! discard_smart {
+    () => {
+        "1. Connect the drives that hold your originals.\n2. Choose Library > Find All Missing Photos. If any are listed, choose Edit > Select All and give them the keyword \"missing original\".\n3. Make a smart collection with Has Smart Preview set to true, and Keywords not containing \"missing original\".\n4. Open it and, in Grid view, choose Edit > Select All.\n5. Choose Library > Previews > Discard Smart Previews."
+    };
+}
+
+/// Steps to discard 1:1 previews.
+macro_rules! discard_full {
+    () => {
+        "1. In Catalog, click All Photographs. In Grid view, choose Edit > Select All.\n2. Choose Library > Previews > Discard 1:1 Previews."
+    };
+}
+
 /// How serious the consequences are, by their worst outcome.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 #[serde(rename_all = "lowercase")]

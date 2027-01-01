@@ -84,7 +84,7 @@ fn finding(
 
 const CATALOG_TYPES: [(&str, &str, Remedy); 11] = [
     ("develop_history", "Develop history", remedy(
-        "1. Back up the catalog.\n2. Run Clear History Steps (Lightroom 16.0 or later).\n3. Run Optimize Catalog.",
+        "1. In Catalog, click All Photographs. In Grid view, choose Edit > Select All.\n2. Choose Photo > Clear History Steps (Lightroom 16.0 or later).\n3. Choose File > Optimize Catalog.",
         Gravity::Permanent,
         "Clearing cannot be undone: you can no longer step back to the cleared edits. The step kept as last is the newest, which may not be the one you went back to.",
     )),
@@ -92,23 +92,23 @@ const CATALOG_TYPES: [(&str, &str, Remedy); 11] = [
     ("develop_settings", "Develop settings", nothing("Nothing to do: a normal cost of each photo.")),
     ("before_settings", "Before settings", nothing("Nothing to do: no remedy is known.")),
     ("snapshots", "Develop snapshots", remedy(
-        "Delete snapshots you do not use.",
+        "1. Select a photo that has snapshots. No filter for finding them is known.\n2. In Develop, delete the ones you do not use in the Snapshots panel.",
         Gravity::Permanent,
         "A deleted snapshot, and the version of the edit it saved, may not be recoverable.",
     )),
     ("faces", "Face data", nothing("Nothing to do: People view uses it.")),
     ("keywords", "Keywords", remedy(
-        "Remove unused keywords.",
+        "Choose Metadata > Purge Unused Keywords. No photos need selecting.",
         Gravity::Permanent,
         "Removed keywords, with their synonyms and place in the list, have to be entered again.",
     )),
     ("plugin_data", "Plug-in data", remedy(
-        "Remove plug-ins you no longer use.",
+        "Choose File > Plug-in Manager and remove those you no longer use. No photos need selecting.",
         Gravity::Permanent,
         "What a plug-in recorded about your photos may be lost. It is not known how much space this frees.",
     )),
     ("publish", "Publish services", remedy(
-        "Remove publish services you no longer use.",
+        "In Publish Services, right-click a service you no longer use and delete it. No photos need selecting.",
         Gravity::Permanent,
         "Lightroom may forget what was published through them, and setting one up again may not bring that back.",
     )),
@@ -142,7 +142,7 @@ fn findings(database: &Database, disk: &Disk) -> Vec<Finding> {
         "Free pages",
         free,
         remedy(
-            "Run Optimize Catalog.",
+            "Choose File > Optimize Catalog.",
             Gravity::None,
             "Nothing is lost. Lightroom is busy while it runs.",
         ),
@@ -238,10 +238,11 @@ fn estimate_history(history: &History, found: &mut Finding) {
         String::new()
     };
     found.advice = format!(
-        "1. Back up the catalog.\n\
-         2. Run Clear History Steps (Lightroom 16.0 or later). \
+        "1. In Catalog, click All Photographs, or pick a folder from the History tab. \
+         In Grid view, choose Edit > Select All.\n\
+         2. Choose Photo > Clear History Steps (Lightroom 16.0 or later). \
          Clear All History Steps Except Last: about {}.{develop}\n\
-         3. Run Optimize Catalog.{note}",
+         3. Choose File > Optimize Catalog.{note}",
         size(all)
     )
     .into();
@@ -270,7 +271,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
             "AI data (Denoise, Remove, masks)",
             on_disk,
             remedy(
-                "1. Delete the AI edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.",
+                "1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose AI edits you do not need.\n3. In Develop, turn off or delete those edits.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.",
                 Gravity::Permanent,
                 "The deleted edits and earlier history steps are lost. Making an AI edit again takes time and may not give the same result.",
             ),
@@ -319,7 +320,7 @@ fn preview_findings(breakdown: Option<&Breakdown>, disk: &Disk, all: &mut Vec<Fi
             "Previews",
             disk.previews,
             remedy(
-                "Discard 1:1 previews, or lower preview size or quality.",
+                discard_full!(),
                 Gravity::Minor,
                 "Lightroom builds previews again when it needs them, after a wait. Lower quality may look less sharp.",
             ),
@@ -330,7 +331,7 @@ fn preview_findings(breakdown: Option<&Breakdown>, disk: &Disk, all: &mut Vec<Fi
             "Smart previews",
             disk.smart_previews,
             remedy(
-                "Discard them where the original photos are online.",
+                discard_smart!(),
                 Gravity::Moderate,
                 "You cannot edit those photos while their originals are disconnected. Building smart previews again takes time.",
             ),

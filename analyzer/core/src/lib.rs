@@ -1,6 +1,8 @@
 //! Analyzes a Lightroom Classic catalog without ever writing to it.
 //! The command line and the output files are described in
 //! `context/local/interfaces/plugin-analyzer.md`.
+#[macro_use]
+mod remedy;
 mod ai;
 mod db;
 mod disk;
@@ -8,7 +10,6 @@ mod error;
 mod folders;
 mod history;
 mod previews;
-mod remedy;
 mod report;
 mod run_dir;
 mod snapshot;

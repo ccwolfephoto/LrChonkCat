@@ -19,13 +19,7 @@ use std::path::Path;
 /// The other way to be rid of an AI edit: keep its look and drop the raw.
 macro_rules! as_jpeg {
     () => {
-        "• Or keep the look as JPEGs\n\
-         1. Back up any raw files you may want to edit again.\n\
-         2. Export the photos as full-size, high-quality JPEGs with All Metadata.\n\
-         3. Import the JPEGs and check them.\n\
-         4. Remove the raws and their virtual copies, choosing Delete from Disk.\n\
-         5. Run Optimize Catalog.\n\
-         6. Restart Lightroom."
+        "• Or keep the look as JPEGs\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos to replace.\n3. Copy any raw files you may want to edit again somewhere else.\n4. Choose File > Export: JPEG, quality 100, no resizing, All Metadata.\n5. Import the JPEGs and check them.\n6. Select the raws and their virtual copies, choose Photo > Remove Photos, then Delete from Disk.\n7. Choose File > Optimize Catalog."
     };
 }
 macro_rules! jpeg_cost {
@@ -37,32 +31,32 @@ macro_rules! jpeg_cost {
 /// The kinds of AI data: identifier, title and remedy.
 pub const KINDS: [(&str, &str, Remedy); 6] = [
     ("ai_denoise", "AI: Denoise", remedy(
-        concat!("• Remove the edit\n1. Turn off Denoise on photos that do not need it.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos that do not need Denoise.\n3. In Develop, turn on Auto Sync and turn off Denoise in the Detail panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: Those photos lose noise reduction and their earlier history steps. Denoise can be run again while you have the original, but it takes time for each photo and the result may differ.\n", jpeg_cost!()),
     )),
     ("ai_remove", "AI: Remove, applied patches", remedy(
-        concat!("• Remove the edit\n1. Delete the Remove edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\nThis frees the other results too.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the other results too.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
     )),
     ("ai_variations", "AI: Remove, other results", remedy(
-        concat!("• Remove the edit\n1. Delete the Remove edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\nThis frees the applied patches too.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the applied patches too.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
     )),
     ("ai_masks", "AI: Masks", remedy(
-        concat!("• Remove the edit\n1. Delete the masks you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose masks you do not need.\n3. In Develop, open each one and delete those masks in the Masking panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: The adjustments made through those masks are lost, with earlier history steps. A mask made again may not match, and brushed changes have to be painted again.\n", jpeg_cost!()),
     )),
     ("ai_other", "AI: Settings and other data", remedy(
-        "1. Run Clear All History Steps Except Last.\n2. Run Optimize Catalog.\n3. Restart Lightroom.\nThis releases only what current settings no longer refer to.",
+        "1. In Catalog, click All Photographs. In Grid view, choose Edit > Select All.\n2. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n3. Choose File > Optimize Catalog.\nThis releases only what current settings no longer refer to.",
         Gravity::Permanent,
         "The cleared history steps are gone for good.",
     )),
     ("ai_unreferenced", "AI: Nothing refers to it", remedy(
-        "1. Run Optimize Catalog.\n2. Restart Lightroom.",
+        "Choose File > Optimize Catalog.",
         Gravity::None,
         "No photo should change, since nothing was found that uses this data.",
     )),

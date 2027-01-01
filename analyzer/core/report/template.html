@@ -46,6 +46,8 @@ th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var
 th { font-weight: 500; }
 table.findings td:nth-child(5), table.findings td:nth-child(6) { width: 30%; min-width: 220px; }
 table.findings ol, table.findings ul { margin: 0; padding-left: 18px; }
+table.findings td:nth-child(5) { font-size: 12px; }
+.always { font-size: 20px; font-weight: 600; margin: 8px 0; }
 td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th[data-sort] { cursor: pointer; }
 tr[data-open] { cursor: pointer; } tr[data-open] td:first-child { text-decoration: underline; }
@@ -75,12 +77,14 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     <div class="side scroll"><table id="parts"></table></div>
   </div>
   <h2>Top findings, most purgeable first</h2>
+  <p class="always">Before you start, back up the catalog. When you finish, restart Lightroom.</p>
   <p class="muted gravity-key"></p>
   <div class="scroll"><table class="findings" id="top-findings"></table></div>
   <p class="crumbs"><button id="more-findings"></button></p>
 </section>
 <section id="findings" hidden>
   <h2>Findings, most purgeable first</h2>
+  <p class="always">Before you start, back up the catalog. When you finish, restart Lightroom.</p>
   <p class="muted gravity-key"></p>
   <div class="scroll"><table class="findings" id="all-findings"></table></div>
   <h2>Nothing to do, largest first</h2>

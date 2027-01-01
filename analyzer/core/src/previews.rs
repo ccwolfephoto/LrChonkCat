@@ -18,12 +18,12 @@ use std::path::Path;
 /// The kinds of preview data: identifier, group, title and remedy.
 pub const KINDS: [(&str, &str, &str, Remedy); 10] = [
     ("preview_standard", "previews", "Previews: standard", remedy(
-        "Optional: choose a smaller preview size or lower quality in Catalog Settings.",
+        "Optional: in Catalog Settings > File Handling, choose a smaller preview size or lower quality.",
         Gravity::Minor,
         "These are needed for browsing. New previews are smaller, and may look less sharp.",
     )),
     ("preview_full", "previews", "Previews: 1:1", remedy(
-        "1. Select the photos.\n2. Choose Library > Previews > Discard 1:1 Previews.",
+        discard_full!(),
         Gravity::Minor,
         "Lightroom builds them again when you zoom in, after a short wait. It needs the original or a smart preview.",
     )),
@@ -36,7 +36,7 @@ pub const KINDS: [(&str, &str, &str, Remedy); 10] = [
     ("preview_root_pixels", "previews", "Previews: small thumbnails", nothing("Nothing to do: managed by Lightroom.")),
     ("preview_database", "previews", "Previews: database", nothing("Nothing to do: managed by Lightroom.")),
     ("smart_online", "smart_previews", "Smart previews: original online", remedy(
-        "Library > Previews > Discard Smart Previews.",
+        discard_smart!(),
         Gravity::Moderate,
         "You cannot edit these photos while their originals are disconnected. Building smart previews again takes time and needs the originals connected.",
     )),

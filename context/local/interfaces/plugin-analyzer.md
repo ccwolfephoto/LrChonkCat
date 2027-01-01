@@ -64,7 +64,7 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `bytes` | Space used |
 | `purgeable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
-| `advice` | Steps the user can take; several steps are numbered, one to a line, and a line starting with `•` opens an alternative |
+| `advice` | Steps the user can take; several steps are numbered, one to a line, and a line starting with `•` opens an alternative. Backing up first and restarting Lightroom afterwards apply to all, so the report says them once and no row repeats them |
 | `consequences` | What those steps mean for the workflow and data |
 | `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` |
 | `actionable` | `false` if there is nothing for the user to do; the report lists these apart and does not count them as purgeable |
