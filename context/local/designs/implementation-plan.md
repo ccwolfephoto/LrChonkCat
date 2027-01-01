@@ -178,16 +178,16 @@ Exit: each tab opens its page; the three findings on Overview match the top of t
 
 A rewrite for someone who has never seen the tool, ready for release. Done last in the phase, so that it shows the finished report.
 
-- [ ] What the tool does and why to use it; that it is read-only; how to install and run it; how to read each tab; what purging costs; supported versions and known limits. Development notes go after all of that.
-- [ ] Install steps in full, in the README itself:
+- [x] What the tool does and why to use it; that it is read-only; how to install and run it; how to read each tab; what purging costs; supported versions and known limits. Development notes go after all of that.
+- [x] Install steps in full, in the README itself:
   - download the plugin zip from the GitHub Releases page;
   - unzip it and keep the folder somewhere permanent, since LrC runs the plugin from there;
   - add it in LrC's Plug-in Manager and run it from the Library menu;
   - say that the analyzer is unsigned (not notarized by Apple), so macOS blocks it the first time, and give the security exception: **Open Anyway** in System Settings > Privacy & Security, then confirm and authenticate. Include the Terminal fallback for when that button is missing, and warn to allow only a zip from the Releases page.
-- [ ] Keep these steps in agreement with the [install guide](../../../packaging/INSTALL.md), which ships in the zip.
-- [ ] Replace the early-development status and planned features with what the tool does.
-- [ ] Screenshots of the plugin dialog and the report, taken from the test catalog, with `--redact` for report pages. No photos appear in them.
-- [ ] The user approves every screenshot before it is committed, and again if it is retaken. Drafts stay in `var/`, which Git ignores. The repository is public, so a pushed image is hard to withdraw.
+- [x] Keep these steps in agreement with the [install guide](../../../packaging/INSTALL.md), which ships in the zip.
+- [x] Replace the early-development status and planned features with what the tool does.
+- [x] Screenshots of the plugin dialog and the report, taken from the test catalog, with `--redact` for report pages. No photos appear in them.
+- [x] The user approves every screenshot before it is committed, and again if it is retaken. Drafts stay in `var/`, which Git ignores. The repository is public, so a pushed image is hard to withdraw.
 
 Exit: a new user can install and run the tool from the README and the install guide alone; every committed screenshot has the user's approval.
 

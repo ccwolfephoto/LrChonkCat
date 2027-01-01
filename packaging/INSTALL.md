@@ -1,15 +1,21 @@
 # Installing LrChonkCat
 
-LrChonkCat is in early development. It reports how much disk space the catalog and the folders beside it use, and shows AI data, previews and develop history by folder, with an estimate of what you can purge from them.
+LrChonkCat shows how much disk space the catalog and the folders beside it use, and what you could purge. It shows AI data, previews and develop history by folder. It only reads your catalog.
 
 Tested with Lightroom Classic 16.1 on macOS. Windows has not been tested.
+
+## Caution
+
+**You act on LrChonkCat's suggestions entirely at your own risk.** Many of them are destructive: they permanently delete edits, history, previews or even original photos, and cannot be undone. Read each one carefully, with its consequences, and make sure you understand it fully before you use it. If in doubt, do not do it. Back up your catalog **and your photos** first, and try it on a few photos before many.
+
+The suggestions have not all been tried in Lightroom, and the figures are estimates. LrChonkCat comes with no warranty of any kind; see the `LICENSE` file.
 
 ## Install
 
 1. Unzip the download and move the folder somewhere you will keep it. Lightroom runs the plugin from there.
 2. In Lightroom Classic, open **File > Plug-in Manager** and click **Add**.
 3. Choose `LrChonkCat.lrplugin` inside the folder.
-4. In the Library module, run **Library > Plug-in Extras > Analyze Catalog Size**, choose how to read the catalog and click **Analyze**. The report opens in your browser.
+4. In the Library module, run **Library > Plug-in Extras > Analyze Catalog Size**, choose how and what to analyze, and click **Analyze**. The report opens in your browser.
 
 The catalog is only read. Reports include folder paths, so check them before sharing.
 
