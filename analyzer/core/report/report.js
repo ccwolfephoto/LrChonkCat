@@ -66,17 +66,20 @@
   const chart = echarts.init($("chart"), null, { renderer: "svg" });
   let open = null; // the group drilled into, or null for all groups
 
+  // The overview leaves out what was not chosen; the Findings tab lists it all.
+  const overview = data.findings.filter((f) => !data.overview_omits.includes(f.kind));
+
   function parts() {
     if (!open) {
       return groups
         .map(([id, title, slot]) => {
-          const inside = data.findings.filter((f) => f.kind === id);
+          const inside = overview.filter((f) => f.kind === id);
           return { id, title, slot, bytes: inside.reduce((s, f) => s + f.bytes, 0), expands: inside.length > 1 };
         })
         .filter((p) => p.bytes > 0)
         .sort((a, b) => b.bytes - a.bytes);
     }
-    const inside = data.findings.filter((f) => f.kind === open).sort((a, b) => b.bytes - a.bytes);
+    const inside = overview.filter((f) => f.kind === open).sort((a, b) => b.bytes - a.bytes);
     return inside.map((f) => ({ id: f.finding_id, title: f.title, slot: typeSlots[f.finding_id], bytes: f.bytes }));
   }
 
@@ -196,7 +199,7 @@
       key.append(i ? " · " : "", mark(gravity), ` (${meaning})`);
     });
   });
-  listFindings($("top-findings"), actionable.slice(0, 3));
+  listFindings($("top-findings"), actionable.filter((f) => overview.includes(f)).slice(0, 3));
   listFindings($("all-findings"), actionable);
   const rest = data.findings.filter((f) => !f.actionable).sort((a, b) => b.bytes - a.bytes);
   $("other-findings").append(row(["Finding", "Size", "Why"], [1], true));
@@ -494,5 +497,5 @@
     // The hash also names the section, so the browser would scroll past the heading.
     addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));
   }
-  else if (groups.some((g) => g[0] === target)) { open = target; draw(); }
+  else if (overview.some((f) => f.kind === target)) { open = target; draw(); }
 })();

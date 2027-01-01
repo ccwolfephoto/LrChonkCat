@@ -781,6 +781,13 @@ fn each_breakdown_can_be_left_out_without_changing_the_sizes() {
         if options.skip_previews {
             assert!(report["previews"].is_null());
         }
+        let omits = report["overview_omits"].to_string();
+        assert_eq!(omits.contains("ai_data"), options.skip_ai_data, "{omits}");
+        assert_eq!(
+            omits.contains("smart_previews"),
+            options.skip_previews,
+            "{omits}"
+        );
         let notes = report["notes"].to_string();
         assert_eq!(notes.contains("not chosen"), choice != 0, "{notes}");
         // A skipped breakdown is not reported as one that failed.

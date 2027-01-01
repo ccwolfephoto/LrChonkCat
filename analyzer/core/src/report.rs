@@ -46,6 +46,8 @@ struct Report<'a> {
     backups_path: String,
     total_bytes: u64,
     notes: Vec<String>,
+    /// Groups the overview leaves out, as their breakdown was not chosen.
+    overview_omits: Vec<&'static str>,
     findings: Vec<Finding>,
     database: &'a Database,
     ai: Option<&'a Breakdown>,
@@ -398,7 +400,7 @@ pub fn write(
     .collect();
     if !skipped.is_empty() {
         notes.push(format!(
-            "Breakdowns not chosen for this run: {}. Their tabs are left out, and the purgeable total does not include them.",
+            "Breakdowns not chosen for this run: {}. Their tabs are left out, and the purgeable total does not include them. The overview leaves out unchosen AI data and previews; the total on disk still counts them.",
             skipped.join(", ")
         ));
     }
@@ -451,6 +453,14 @@ pub fn write(
         backups_path: path(&disk.backups_dir, "(redacted)"),
         total_bytes: findings.iter().map(|f| f.bytes).sum(),
         notes,
+        overview_omits: [
+            (options.skip_ai_data, &["ai_data"][..]),
+            (options.skip_previews, &["previews", "smart_previews"]),
+        ]
+        .into_iter()
+        .filter(|(skip, _)| *skip)
+        .flat_map(|(_, kinds)| kinds.iter().copied())
+        .collect(),
         findings,
         database: &database,
         ai: database.ai.as_ref(),
