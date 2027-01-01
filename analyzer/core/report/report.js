@@ -52,11 +52,18 @@
     `catalog file last written ${when(data.catalog_modified)}, write-ahead log ${size(data.wal_bytes)}`;
   data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
 
+  // The overview leaves out what was not chosen; the Findings tab lists it all.
+  const overview = data.findings.filter((f) => !data.overview_omits.includes(f.kind));
+  const analyzed = overview.reduce((sum, f) => sum + f.bytes, 0);
   // What nothing can be done about is listed apart and not counted as purgeable.
   const actionable = data.findings.filter((f) => f.actionable);
   const purgeable = actionable.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
-  [["Total on disk", size(data.total_bytes)], ["Purgeable at most, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
-    const box = element("div", label, "muted");
+  [
+    ["Total analyzed", size(analyzed)],
+    ["Purgeable at most, of what is estimated so far", size(purgeable)],
+    ["Total on disk", size(data.total_bytes), "minor"],
+  ].forEach(([label, value, className]) => {
+    const box = element("div", label, className ? `muted ${className}` : "muted");
     const big = element("b", value);
     big.style.color = "var(--text)";
     box.prepend(big);
@@ -65,9 +72,6 @@
 
   const chart = echarts.init($("chart"), null, { renderer: "svg" });
   let open = null; // the group drilled into, or null for all groups
-
-  // The overview leaves out what was not chosen; the Findings tab lists it all.
-  const overview = data.findings.filter((f) => !data.overview_omits.includes(f.kind));
 
   function parts() {
     if (!open) {
