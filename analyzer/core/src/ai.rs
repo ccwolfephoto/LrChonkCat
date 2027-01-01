@@ -19,7 +19,7 @@ use std::path::Path;
 /// The other way to be rid of an AI edit: keep its look and drop the raw.
 macro_rules! as_jpeg {
     () => {
-        "• Or keep the look as JPEGs\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos to replace.\n3. Copy any raw files you may want to edit again somewhere else.\n4. Choose File > Export: JPEG, quality 100, no resizing, All Metadata.\n5. Import the JPEGs and check them.\n6. Select the raws and their virtual copies, choose Photo > Remove Photos, then Delete from Disk.\n7. Choose File > Optimize Catalog."
+        "• Or keep the look as JPEGs\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos to replace.\n3. Copy any raw files you may want to edit again somewhere else.\n4. Choose File > Export: JPEG, quality 100, no resizing, All Metadata.\n5. Import the JPEGs and check them.\n6. Select the raws and their virtual copies, choose Photo > Remove Photos, then Delete from Disk.\n7. Choose File > Optimize Catalog."
     };
 }
 macro_rules! jpeg_cost {
@@ -31,22 +31,22 @@ macro_rules! jpeg_cost {
 /// The kinds of AI data: identifier, title and remedy.
 pub const KINDS: [(&str, &str, Remedy); 6] = [
     ("ai_denoise", "AI: Denoise", remedy(
-        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos that do not need Denoise.\n3. In Develop, turn on Auto Sync and turn off Denoise in the Detail panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos that do not need Denoise.\n3. In Develop, turn on Auto Sync and turn off Denoise in the Detail panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: Those photos lose noise reduction and their earlier history steps. Denoise can be run again while you have the original, but it takes time for each photo and the result may differ.\n", jpeg_cost!()),
     )),
     ("ai_remove", "AI: Remove, applied patches", remedy(
-        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the other results too.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the other results too.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
     )),
     ("ai_variations", "AI: Remove, other results", remedy(
-        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the applied patches too.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the applied patches too.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
     )),
     ("ai_masks", "AI: Masks", remedy(
-        concat!("• Remove the edit\n1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose masks you do not need.\n3. In Develop, open each one and delete those masks in the Masking panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose masks you do not need.\n3. In Develop, open each one and delete those masks in the Masking panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
         Gravity::Permanent,
         concat!("• Removing the edit: The adjustments made through those masks are lost, with earlier history steps. A mask made again may not match, and brushed changes have to be painted again.\n", jpeg_cost!()),
     )),

@@ -386,7 +386,7 @@ fn ai_data_is_split_by_kind_and_folder() {
     assert_eq!(overhead["actionable"], false);
     let advice = denoise["advice"].as_str().unwrap();
     assert!(
-        advice.starts_with("• Remove the edit\n1. Make a smart collection"),
+        advice.starts_with("• Remove the edit\n1. In the Folders panel"),
         "{advice}"
     );
     assert!(

@@ -271,7 +271,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
             "AI data (Denoise, Remove, masks)",
             on_disk,
             remedy(
-                "1. Make a smart collection with Develop > Has AI set to true, and open it. The AI Data tab shows which folders to look in.\n2. Select the photos whose AI edits you do not need.\n3. In Develop, turn off or delete those edits.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.",
+                "1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose AI edits you do not need.\n3. In Develop, turn off or delete those edits.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.",
                 Gravity::Permanent,
                 "The deleted edits and earlier history steps are lost. Making an AI edit again takes time and may not give the same result.",
             ),
