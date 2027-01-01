@@ -40,10 +40,12 @@ nav button[aria-selected="true"] { border-color: var(--series-1); font-weight: 6
 .overview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 #chart { width: 380px; height: 340px; }
 .strip { display: flex; gap: 1px; height: 160px; margin: 8px 0; overflow-x: auto; }
-.tile { flex: 1 1 0; min-width: 1px; overflow: hidden; container-type: inline-size;
-  background: var(--series-1); color: #ffffff; font-size: 12px; }
+.tile { flex: 1 1 0; min-width: 1px; overflow: hidden; container-type: inline-size; position: relative;
+  display: flex; flex-direction: column; color: #ffffff; font-size: 12px; }
+.part { flex: 1 1 0; min-height: 0; }
 .tile[data-open] { cursor: pointer; } .tile[data-open]:hover { filter: brightness(1.15); }
-.tile span { display: block; padding: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile span { position: absolute; top: 0; left: 0; right: 0; padding: 4px; background: rgba(0, 0, 0, 0.45);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 28px) { .tile span { display: none; } }
 .tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
   border-radius: 4px; padding: 6px 10px; }

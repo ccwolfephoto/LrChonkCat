@@ -13,8 +13,8 @@
     develop_history: 1, xmp: 2, develop_settings: 3, records: 4, indexes: 5,
     before_settings: 6, free_pages: 7, plugin_data: 8, helper: 1, sync: 2,
     ai_denoise: 1, ai_remove: 2, ai_variations: 3, ai_masks: 4, ai_other: 5, ai_unreferenced: 7,
-    preview_standard: 1, preview_full: 2, preview_orphaned: 7, preview_other: 3, preview_root_pixels: 4,
-    preview_database: 5, smart_online: 1, smart_offline: 3, smart_orphaned: 7, smart_other: 4,
+    preview_standard: 1, preview_full: 2, preview_orphaned: 7, preview_root_pixels: 4,
+    preview_database: 5, smart_online: 6, smart_offline: 8, smart_orphaned: 3,
   };
   const color = (slot) =>
     getComputedStyle(document.documentElement).getPropertyValue(slot ? `--series-${slot}` : "--rest").trim();
@@ -270,6 +270,12 @@
   tip.hidden = true;
   document.body.append(tip);
   const sum = (list) => list.reduce((s, n) => s + n, 0);
+  const label = (title) => {
+    const text = title.replace(/^(AI|Previews): /, "");
+    return text[0].toUpperCase() + text.slice(1);
+  };
+  // Follows the light or dark palette without redrawing.
+  const paint = (slot) => (slot ? `var(--series-${slot})` : "var(--rest)");
   const named = (title, slot) => {
     const name = element("span");
     const key = element("span", "", "key");
@@ -295,6 +301,12 @@
     const strip = element("div", "", "strip");
     const table = element("table", "", "folders");
     box.append(scrolled(totals), element("h2", view.heading), crumbs, strip, scrolled(table));
+    // Where the table at the top has no colors, the strip gets a key of its own.
+    if (view.key) {
+      const key = element("p", "", "muted");
+      view.parts.filter((p) => p.title).forEach((p) => key.append(named(p.title, p.slot), "\u2003"));
+      strip.before(key);
+    }
     view.summary(totals);
 
     const folders = breakdown.folders;
@@ -342,6 +354,14 @@
       tiles.forEach((e) => {
         const tile = element("div", "", "tile");
         tile.style.flexGrow = measure(e);
+        // The parts of the folder, stacked in the order of the table at the top.
+        const parts = view.parts.filter((p) => p.value(e) > 0);
+        parts.forEach((p) => {
+          const part = element("div", "", "part");
+          part.style.flexGrow = p.value(e);
+          part.style.background = paint(p.slot);
+          tile.append(part);
+        });
         tile.append(element("span", e.name));
         tile.setAttribute("aria-label", `${e.name}, ${size(measure(e))}`);
         if (e.opens) {
@@ -351,6 +371,11 @@
         tile.onmousemove = (m) => {
           tip.textContent = "";
           tip.append(element("div", e.name), element("b", size(measure(e))), ` (${percent(measure(e), whole)})`);
+          parts.forEach((p) => {
+            const line = element("div");
+            line.append(named(p.title, p.slot), `: ${size(p.value(e))}`);
+            tip.append(line);
+          });
           tip.hidden = false;
           tip.style.left = `${Math.min(m.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
           tip.style.top = `${m.clientY + 12}px`;
@@ -409,14 +434,14 @@
       heading: "By folder",
       measure: inFolders,
       sortBy: 2,
+      parts: kinds.map(([id, title], i) => ({ title: label(title), slot: typeSlots[id], value: (e) => e.bytes[i] })),
       summary(totals) {
         totals.append(row(["Kind", "Size", purgeable, "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
         breakdown.kinds.forEach((k, i) => {
           if (!k.entries) return;
           const [id, title] = kinds[i];
-          const label = title.replace(/^(AI|Previews): /, "");
           totals.append(row([
-            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.purgeable),
+            named(label(title), typeSlots[id]), size(k.bytes), size(k.purgeable),
             count(k.entries), count(k.photos), count(k.folders),
           ], [1, 2, 3, 4, 5]));
         });
@@ -441,8 +466,14 @@
     const unknown = () => "not estimated";
     return breakdown && {
       heading: "By folder, sized by what Clear All would remove",
+      key: true,
       measure: (e) => e.purgeable,
       sortBy: 1,
+      // A tile is what Clear All removes; part of that, Clear Develop removes too.
+      parts: [
+        { title: developKnown ? "Removed by either choice" : "", slot: 1, value: develop },
+        { title: developKnown ? "Removed by Clear All only" : "Removed by Clear All", slot: 2, value: (e) => e.bytes[1] },
+      ],
       summary(totals) {
         const [both, allOnly, kept] = breakdown.kinds;
         const steps = both.entries + allOnly.entries + kept.entries;
