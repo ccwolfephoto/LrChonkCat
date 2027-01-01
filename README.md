@@ -2,9 +2,21 @@
 
 A disk space analyzer for Adobe Lightroom Classic. It shows where Lightroom's disk space goes, how much of it you could purge, which folders hold it, and what purging it would cost you.
 
-A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, and develop history. LrChonkCat measures them and writes a report that opens in your browser.
+## Motivation
+
+I am a dance photographer, splitting my time between in-studio shoots and performance photography.  My main catalog has about 180K images and is 12GB when zipped for backup. It takes 25 minutes to optimize and compress for backup - so "backup on exit" becomes impractical if I am switching catalogs. Painful backup means infrequent backup, and infrequent backup means unacceptable risk.
+
+Why is my catalog so big? What can I do?
+
+Splitting is one obvious answer, but I need global search. I'd at least like to make an informed decision, and find out if there is gross waste.
+
+# Introducing LrChonkCat
+
+A catalog that has been in use for years grows in places you cannot easily see: AI data from Denoise, Remove and masks, previews, smart previews, and develop history. LrChonkCat measures them (on a throwaway copy of your catalog by default) and writes a report that opens in your browser.
 
 You can use the report to explore exactly **what** is taking up space, and **where** it is coming from (which folder).
+
+I've found the folder browsing to be the most insightful tool.
 
 In adition, LrChonkCat will make suggestions (findings) that you may choose to follow. **LrChonkCat only makes suggestions in a HTML report. It takes no action on its own:** it never changes or deletes anything. If you decide to follow a suggestion, you carry out its steps yourself, by hand, in Lightroom.
 
@@ -15,8 +27,14 @@ In adition, LrChonkCat will make suggestions (findings) that you may choose to f
 
 ## What it does not do
 
+- **It does not address splitting catalogs.** Splitting your catalog is probably the best thing you can do to shrink your footprint, but LrChonkCat has no idea about your subject matter or shooting habits.
+
 - **It is read-only.** It never changes, deletes or optimizes anything in your catalog or the files beside it. You act on the report yourself, in Lightroom.
+
+- **It does not use AI itself.** While LrChonkCat was created using AI, its analytic process is entirely offline, local, and deterministic. It's just Rust, and it's open-source. It "only" looks at your catalog files, not your images.
+
 - **It does not use the network.** The report is a single file that works offline.
+
 - **It does not measure your photo files.** It measures the catalog and what Lightroom keeps beside it.
 
 ## Install
@@ -40,11 +58,7 @@ The analyzer program inside the plugin is **not signed with an Apple Developer I
 
 You only do this once: later runs need none of these steps. A new version of the plugin is likely to need it again.
 
-**If there is no Open Anyway button**, remove the download mark from the plugin folder. In Terminal, type the following with a space at the end, drag `LrChonkCat.lrplugin` onto the window, and press Return:
-
-```sh
-xattr -dr com.apple.quarantine
-```
+### To Update
 
 To update, remove LrChonkCat in the Plug-in Manager and add the new version. To uninstall, remove it there and delete the folder.
 
@@ -65,6 +79,8 @@ Click **Analyze**. The report opens in your browser.
 
 ## Read the report
 
+![The Overview tab: totals, a donut chart of where the space goes and a table of the same figures](docs/images/overview.png)
+
 At the top:
 
 - **Total analyzed** is the size of what this run looked into.
@@ -81,10 +97,6 @@ At the top:
 | 🗃️ Database Details | Size and row count of every table and index in the catalog, with the SQL used. |
 
 On the three folder tabs, each column is a folder, as wide as its share and colored by the kinds of data in it. Point at one for its sizes, and click one to see its subfolders.
-
-**Overview:**
-
-![The Overview tab: totals, a donut chart of where the space goes and a table of the same figures](docs/images/overview.png)
 
 **Findings:**
 
