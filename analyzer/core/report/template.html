@@ -39,7 +39,14 @@ nav button[aria-selected="true"] { border-color: var(--series-1); font-weight: 6
 .crumbs button { color: var(--series-1); padding: 0; }
 .overview { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 #chart { width: 380px; height: 340px; }
-.map { height: 300px; margin: 8px 0; }
+.strip { display: flex; gap: 1px; height: 160px; margin: 8px 0; overflow-x: auto; }
+.tile { flex: 1 1 0; min-width: 1px; overflow: hidden; container-type: inline-size;
+  background: var(--series-1); color: #ffffff; font-size: 12px; }
+.tile[data-open] { cursor: pointer; } .tile[data-open]:hover { filter: brightness(1.15); }
+.tile span { display: block; padding: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 28px) { .tile span { display: none; } }
+.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 4px; padding: 6px 10px; }
 table.folders { font-size: 12px; } table.folders th, table.folders td { padding-right: 8px; }
 .overview .side { flex: 1; min-width: 320px; }
 .scroll { overflow-x: auto; }

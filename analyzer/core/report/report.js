@@ -265,9 +265,10 @@
     $("sql").append(element("div", label, "muted"), element("pre", sql));
   });
 
-  // Redraws the treemap of the page being shown.
-  const maps = [];
-  const drawMaps = () => maps.forEach((draw) => draw());
+  // The tooltip of the folder strips.
+  const tip = element("div", undefined, "tip");
+  tip.hidden = true;
+  document.body.append(tip);
   const sum = (list) => list.reduce((s, n) => s + n, 0);
   const named = (title, slot) => {
     const name = element("span");
@@ -277,8 +278,8 @@
     return name;
   };
 
-  // A page with a summary table, then a treemap and table of folders. `view`
-  // gives the summary, the folder columns, the treemap's measure, the column
+  // A page with a summary table, then a strip and table of folders. `view`
+  // gives the summary, the folder columns, the strip's measure, the column
   // sorted by and the figures of a folder's own photos.
   function showBreakdown(page, breakdown, view) {
     if (!breakdown) return;
@@ -291,11 +292,9 @@
     };
     const totals = element("table");
     const crumbs = element("p", "", "crumbs");
-    const chart = element("div", "", "map");
-    chart.setAttribute("role", "img");
-    chart.setAttribute("aria-label", "Size of each folder; the table below has the same numbers");
+    const strip = element("div", "", "strip");
     const table = element("table", "", "folders");
-    box.append(scrolled(totals), element("h2", view.heading), crumbs, chart, scrolled(table));
+    box.append(scrolled(totals), element("h2", view.heading), crumbs, strip, scrolled(table));
     view.summary(totals);
 
     const folders = breakdown.folders;
@@ -309,10 +308,10 @@
     const measure = view.measure;
     const numeric = columns.map((_, i) => i).slice(1);
     let at = null, sortBy = view.sortBy, ascending = false;
-    const map = echarts.init(chart, null, { renderer: "svg" });
 
     const entries = () => {
-      const list = (children.get(at) || []).map((i) => ({ ...folders[i], id: i, opens: true }));
+      // Only a folder with subfolders can be opened.
+      const list = (children.get(at) || []).map((i) => ({ ...folders[i], id: i, opens: children.has(i) }));
       const own = at === null ? null : folders[at];
       // The folder's own photos are one entry, so the parts add up to the total.
       if (own && sum(own.own) > 0 && list.length) {
@@ -324,42 +323,46 @@
       return list;
     };
     const enter = (id) => { at = id; draw(); };
-    const drawMap = () => {
-      if ($(page).hidden) return;
+    // Opens a folder from a tile or a row that has subfolders.
+    const opener = (node, id) => {
+      node.dataset.open = id;
+      node.tabIndex = 0;
+      node.onclick = () => { tip.hidden = true; enter(id); };
+      node.onkeydown = (k) => { if (k.key === "Enter") node.onclick(); };
+    };
+    // One line of folders, largest first, each as wide as its share.
+    const drawStrip = () => {
       const list = entries();
       // A folder without subfolders is shown as a single tile.
-      const tiles = list.length || at === null ? list : [folders[at]];
-      const surface = getComputedStyle(document.body).backgroundColor;
+      const tiles = (list.length || at === null ? list : [folders[at]])
+        .filter((e) => measure(e) > 0)
+        .sort((a, b) => measure(b) - measure(a));
       const whole = sum(tiles.map(measure));
-      map.resize();
-      map.setOption({
-        animation: false,
-        tooltip: {
-          confine: true,
-          backgroundColor: surface,
-          textStyle: { color: getComputedStyle(document.body).color },
-          formatter: (p) => {
-            const tip = element("div", p.name);
-            tip.append(element("br"), element("b", size(p.value)), ` (${percent(p.value, whole)})`);
-            return tip;
-          },
-        },
-        series: [{
-          type: "treemap",
-          roam: false, nodeClick: false, breadcrumb: { show: false },
-          left: 0, top: 0, width: "100%", height: "100%",
-          itemStyle: { color: color(1), borderColor: surface, borderWidth: 1, gapWidth: 2 },
-          label: { show: true, color: "#ffffff", overflow: "truncate" },
-          data: tiles.map((e) => ({
-            name: e.name, value: measure(e), id: e.opens ? e.id : undefined, itemStyle: { color: color(1) },
-          })),
-        }],
-      }, true);
+      strip.textContent = "";
+      tiles.forEach((e) => {
+        const tile = element("div", "", "tile");
+        tile.style.flexGrow = measure(e);
+        tile.append(element("span", e.name));
+        tile.setAttribute("aria-label", `${e.name}, ${size(measure(e))}`);
+        if (e.opens) {
+          opener(tile, e.id);
+          tile.setAttribute("role", "button");
+        }
+        tile.onmousemove = (m) => {
+          tip.textContent = "";
+          tip.append(element("div", e.name), element("b", size(measure(e))), ` (${percent(measure(e), whole)})`);
+          tip.hidden = false;
+          tip.style.left = `${Math.min(m.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+          tip.style.top = `${m.clientY + 12}px`;
+        };
+        tile.onmouseleave = () => { tip.hidden = true; };
+        strip.append(tile);
+      });
     };
     function draw() {
       crumbs.textContent = "";
       if (at === null) {
-        crumbs.textContent = "All folders. Click one to see what is in it.";
+        crumbs.textContent = "All folders. Click one that has subfolders to see them.";
       } else {
         const path = [];
         for (let i = at; i !== null; i = folders[i].parent) path.unshift(i);
@@ -390,18 +393,11 @@
       table.append(head);
       list.forEach((e) => {
         const tr = row(columns.map(([, get, format]) => (format ? format(get(e)) : get(e))), numeric);
-        if (e.opens) {
-          tr.dataset.open = e.id;
-          tr.tabIndex = 0;
-          tr.onclick = () => enter(e.id);
-          tr.onkeydown = (k) => { if (k.key === "Enter") tr.onclick(); };
-        }
+        if (e.opens) opener(tr, e.id);
         table.append(tr);
       });
-      drawMap();
+      drawStrip();
     }
-    map.on("click", (e) => { if (e.data && e.data.id !== undefined) enter(e.data.id); });
-    maps.push(drawMap);
     draw();
   }
   const count = (v) => v.toLocaleString();
@@ -485,7 +481,6 @@
     "Removed photos", "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed",
     "Smart, other"]));
   showBreakdown("history", data.history, historyView(data.history, data.history_develop_known));
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawMaps);
 
   document.querySelectorAll("#tabs button").forEach((button) => {
     button.onclick = () => {
@@ -495,7 +490,6 @@
         $(b.dataset.page).hidden = !chosen;
       });
       chart.resize();
-      drawMaps();
     };
   });
   // Lets a link open a page or a group directly: report.html#database, #catalog
