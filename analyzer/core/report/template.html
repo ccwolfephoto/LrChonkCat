@@ -44,6 +44,10 @@ table.folders { font-size: 12px; } table.folders th, table.folders td { padding-
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 500; }
+table.findings td:nth-child(5), table.findings td:nth-child(6) { width: 30%; min-width: 220px; }
+table.findings ol, table.findings ul { margin: 0; padding-left: 18px; }
+table.findings td:nth-child(5) { font-size: 12px; }
+.always { font-size: 20px; font-weight: 600; margin: 8px 0; }
 td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th[data-sort] { cursor: pointer; }
 tr[data-open] { cursor: pointer; } tr[data-open] td:first-child { text-decoration: underline; }
@@ -59,11 +63,12 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
 <div id="notes"></div>
 <div class="hero" id="hero"></div>
 <nav id="tabs" role="tablist">
-  <button role="tab" data-page="overview" aria-selected="true">Overview</button>
-  <button role="tab" data-page="ai" aria-selected="false" hidden>AI data</button>
-  <button role="tab" data-page="previews" aria-selected="false" hidden>Previews</button>
-  <button role="tab" data-page="history" aria-selected="false" hidden>History</button>
-  <button role="tab" data-page="advanced" aria-selected="false">Advanced</button>
+  <button role="tab" data-page="overview" aria-selected="true"><span aria-hidden="true">📊 </span>Overview</button>
+  <button role="tab" data-page="findings" aria-selected="false"><span aria-hidden="true">📋 </span>Findings</button>
+  <button role="tab" data-page="ai" aria-selected="false" hidden><span aria-hidden="true">📁 </span>AI Data</button>
+  <button role="tab" data-page="previews" aria-selected="false" hidden><span aria-hidden="true">📁 </span>Previews</button>
+  <button role="tab" data-page="history" aria-selected="false" hidden><span aria-hidden="true">📁 </span>History</button>
+  <button role="tab" data-page="database" aria-selected="false"><span aria-hidden="true">🗃️ </span>Database Details</button>
 </nav>
 <section id="overview">
   <p class="crumbs" id="crumbs"></p>
@@ -71,17 +76,29 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     <div id="chart" role="img" aria-label="Share of disk space; the table beside it has the same numbers"></div>
     <div class="side scroll"><table id="parts"></table></div>
   </div>
-  <h2>Findings, most recoverable first</h2>
-  <div class="scroll"><table id="findings"></table></div>
+  <h2>Top findings, most purgeable first</h2>
+  <p class="always">Before you start, back up the catalog. When you finish, restart Lightroom.</p>
+  <p class="muted gravity-key"></p>
+  <div class="scroll"><table class="findings" id="top-findings"></table></div>
+  <p class="crumbs"><button id="more-findings"></button></p>
+</section>
+<section id="findings" hidden>
+  <h2>Findings, most purgeable first</h2>
+  <p class="always">Before you start, back up the catalog. When you finish, restart Lightroom.</p>
+  <p class="muted gravity-key"></p>
+  <div class="scroll"><table class="findings" id="all-findings"></table></div>
+  <h2>Nothing to do, largest first</h2>
+  <div class="scroll"><table id="other-findings"></table></div>
 </section>
 <section id="ai" hidden>
-  <p class="muted">Recoverable means that only older history steps refer to it, so Clear All History Steps
-    Except Last and then Optimize Catalog should release it, or that nothing refers to it. It is an estimate.
-    Clearing history cannot be undone, so back up first. Data shared by several photos counts once.</p>
+  <p class="muted">History cleanup is what only older history steps refer to, so Clear All History Steps
+    Except Last and then Optimize Catalog should release it, or what nothing refers to. Removing an AI edit
+    as well can free more, up to its full size: see Findings. These are estimates. Clearing history cannot
+    be undone, so back up first. Data shared by several photos counts once.</p>
   <div class="breakdown"></div>
 </section>
 <section id="previews" hidden>
-  <p class="muted">Recoverable means 1:1 previews, which Discard 1:1 Previews removes; smart previews whose
+  <p class="muted">Purgeable means 1:1 previews, which Discard 1:1 Previews removes; smart previews whose
     original is on a connected disk; and previews of photos no longer in the catalog. It is an estimate.
     Without smart previews you cannot edit a photo while its original is disconnected.</p>
   <div class="breakdown"></div>
@@ -93,7 +110,7 @@ pre { background: var(--note); padding: 8px; border-radius: 4px; white-space: pr
     first. These are estimates. AI data released by clearing is shown under AI data.</p>
   <div class="breakdown"></div>
 </section>
-<section id="advanced" hidden>
+<section id="database" hidden>
   <p id="pages" class="muted"></p>
   <div class="scroll"><table id="tables"></table></div>
   <h2>SQL used</h2>

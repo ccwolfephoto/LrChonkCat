@@ -1,6 +1,6 @@
 # Plugin and analyzer interface
 
-Status: draft, format version 1. Related: [system design](../designs/system-design.md).
+Status: draft, format version 2. Related: [system design](../designs/system-design.md).
 
 ## Command
 
@@ -62,19 +62,20 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `folder_count` | Folders affected; 0 if not applicable |
 | `photo_count` | Number of photos affected; 0 if not applicable |
 | `bytes` | Space used |
-| `reclaimable_bytes` | Estimate; empty if unknown |
+| `purgeable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
-| `advice` | Steps the user can take |
-| `consequences` | What those steps mean for the workflow and data (Phase 8) |
-| `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` (Phase 8) |
+| `advice` | Steps the user can take; several steps are numbered, one to a line, and a line starting with `•` opens an alternative. Backing up first and restarting Lightroom afterwards apply to all, so the report says them once and no row repeats them |
+| `consequences` | What those steps mean for the workflow and data |
+| `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` |
+| `actionable` | `false` if there is nothing for the user to do; the report lists these apart and does not count them as purgeable |
 
-AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind.
+AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind. For `ai_denoise`, `ai_remove`, `ai_variations` and `ai_masks`, `purgeable_bytes` is the whole size, assuming the edit is removed. `report.json` keeps the history cleanup figure in `ai`.
 
 Previews have `preview_standard`, `preview_full` (1:1), `preview_orphaned`, `preview_other`, `preview_root_pixels` and `preview_database`, which add up to `Previews.lrdata`. Smart previews have `smart_online`, `smart_offline`, `smart_orphaned` and `smart_other`, which add up to `Smart Previews.lrdata`. Without a breakdown there are the findings `previews` and `smart_previews`.
 
 In `report.json`, `ai` and `previews` each hold `kinds` and a `folders` tree, and are null without a breakdown. A note gives the reason, except in a redacted report.
 
-The `develop_history` finding's `reclaimable_bytes` is for Clear All History Steps Except Last, and its advice gives both choices. In `report.json`, `history` holds the three `history_kinds` and a `folders` tree, with `history_develop_known` false if the Develop choice could not be estimated.
+The `develop_history` finding's `purgeable_bytes` is for Clear All History Steps Except Last, and its advice gives both choices. In `report.json`, `history` holds the three `history_kinds` and a `folders` tree, with `history_develop_known` false if the Develop choice could not be estimated.
 
 A skipped breakdown gives the same single findings (`ai_data`, or `previews` and `smart_previews`). A skipped history breakdown leaves the `develop_history` finding with its size and no estimates. The report says what was not chosen, also when redacted.
 

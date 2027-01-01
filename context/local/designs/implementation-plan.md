@@ -122,7 +122,7 @@ The plugin dialog has three checkboxes, for the AI data, previews and history br
 
 - [ ] Analyzer: `--skip-ai-data`, `--skip-previews` and `--skip-history`, which leave out reading `.lrcat-data`, reading the preview folders' contents, and the history queries by folder.
 - [ ] Plugin: the three checkboxes, stored in `LrPrefs` and passed to the analyzer.
-- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the recoverable total leaves it out.
+- [ ] Report: hide the tab of a skipped breakdown, and say that it was not chosen and that the purgeable total leaves it out.
 
 Skipping a breakdown does not remove its size: the footprint still measures every folder. "Previews" covers smart previews too. Without the history breakdown, the history finding keeps its table size and has no estimates.
 
@@ -132,9 +132,9 @@ Exit: in all eight combinations, run from LrC, the footprint totals agree; a ski
 
 Much of this space is freed only by deleting something, such as history steps or previews, so "recoverable" and "reclaimable" promise too much. Both become "purgeable".
 
-- [ ] Report text and advice, release notes, README and install guide, where the word means freeing space.
-- [ ] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
-- [ ] Requirements, system design and interface documents. Background notes are dated records and stay as written.
+- [x] Report text and advice, release notes, README and install guide, where the word means freeing space.
+- [x] Code names, and the CSV column `reclaimable_bytes` becomes `purgeable_bytes`. This changes the output format, so the format version becomes 2 in the analyzer and plugin.
+- [x] Requirements, system design and interface documents. Background notes are dated records and stay as written.
 
 Exit: neither old word is left in the report, its output files or the user documents.
 
@@ -142,10 +142,11 @@ Exit: neither old word is left in the report, its output files or the user docum
 
 The findings table gets a "Consequences" column. "What you can do" holds only the steps to take. "Consequences" says what taking them means for the workflow and the data: what is lost, whether it can be rebuilt and at what cost, and what stops working until then.
 
-- [ ] Split the text of every finding in two, including the findings used when there is no breakdown.
-- [ ] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
+- [x] Split the text of every finding in two, including the findings used when there is no breakdown.
+- [x] Show the new column in the report, and add a `consequences` column to `findings.csv` (part of format version 2).
 - [ ] Check each consequence in LrC on the scratch catalog, or say in the text that it is not certain.
-- [ ] Where there is nothing to do, say so, and leave no consequence implied.
+- [x] Where there is nothing to do, say so, and leave no consequence implied.
+- [x] List findings with nothing to do in a table of their own, below the others, with no consequences column.
 
 Each consequence starts with an emoji and a short label for how serious it is, so that color is not the only signal:
 
@@ -156,8 +157,8 @@ Each consequence starts with an emoji and a short label for how serious it is, s
 | 🟡 Moderate | Can be rebuilt, but takes real time, effort or connected drives, or limits work until then | Discarding smart previews of offline originals |
 | 🔴 Permanent | Something is lost for good | Clearing history steps |
 
-- [ ] Grade every finding by its worst outcome, taking the higher grade when unsure.
-- [ ] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
+- [x] Grade every finding by its worst outcome, taking the higher grade when unsure.
+- [x] Add a key to the report, and a `gravity` column to `findings.csv` with the values `none`, `minor`, `moderate` and `permanent`.
 
 Exit: every finding has steps and consequences; no consequence text is left among the steps; the table is readable at a laptop's window width.
 
@@ -167,9 +168,9 @@ Exit: every finding has steps and consequences; no consequence text is left amon
 📊 Overview | 📋 Findings | 📁 AI Data | 📁 Previews | 📁 History | 🗃️ Database Details
 ```
 
-- [ ] Rename the tabs and add the icons, hidden from screen readers.
-- [ ] Move the findings table to its own Findings tab. Overview keeps the three largest findings, with a link to the rest.
-- [ ] Use the new names in the README and install guide.
+- [x] Rename the tabs and add the icons, hidden from screen readers.
+- [x] Move the findings table to its own Findings tab. Overview keeps the first three findings, most purgeable first, with a link to the rest.
+- [x] Use the new names in the README and install guide.
 
 Exit: each tab opens its page; the three findings on Overview match the top of the Findings tab; the tabs fit on one line at a laptop's window width.
 

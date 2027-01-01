@@ -52,8 +52,10 @@
     `catalog file last written ${when(data.catalog_modified)}, write-ahead log ${size(data.wal_bytes)}`;
   data.notes.forEach((note) => $("notes").append(element("div", note, "note")));
 
-  const recoverable = data.findings.reduce((sum, f) => sum + (f.reclaimable_bytes || 0), 0);
-  [["Total on disk", size(data.total_bytes)], ["Recoverable, of what is estimated so far", size(recoverable)]].forEach(([label, value]) => {
+  // What nothing can be done about is listed apart and not counted as purgeable.
+  const actionable = data.findings.filter((f) => f.actionable);
+  const purgeable = actionable.reduce((sum, f) => sum + (f.purgeable_bytes || 0), 0);
+  [["Total on disk", size(data.total_bytes)], ["Purgeable at most, of what is estimated so far", size(purgeable)]].forEach(([label, value]) => {
     const box = element("div", label, "muted");
     const big = element("b", value);
     big.style.color = "var(--text)";
@@ -138,15 +140,73 @@
   draw();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 
-  const findings = $("findings");
-  findings.append(row(["Finding", "Size", "Recoverable", "Confidence", "What you can do"], [1, 2], true));
-  data.findings.forEach((f) => {
-    findings.append(row([
-      f.title, size(f.bytes),
-      f.reclaimable_bytes === null ? "not estimated" : size(f.reclaimable_bytes),
-      f.reclaimable_bytes === null ? "" : f.confidence, f.advice,
-    ], [1, 2]));
+  // The whole list, and the first few of it on the overview.
+  // The mark has a word beside it, so color is not the only signal.
+  const gravities = {
+    none: ["⚪", "None", "nothing to do, or nothing changes"],
+    minor: ["🟢", "Minor", "Lightroom rebuilds it, with at most a short wait"],
+    moderate: ["🟡", "Moderate", "can be rebuilt with time, effort or connected drives"],
+    permanent: ["🔴", "Permanent", "something is lost for good"],
+  };
+  const mark = (gravity) => {
+    const [icon, label] = gravities[gravity];
+    const box = element("span");
+    const picture = element("span", `${icon} `);
+    picture.setAttribute("aria-hidden", "true");
+    box.append(picture, element("b", label));
+    return box;
+  };
+  // A line that starts with a bullet opens an alternative, lines that start
+  // with a number are its steps, and any other line is a note.
+  function stepList(text) {
+    const box = element("div");
+    let options = null, at = box, list = null;
+    text.split("\n").forEach((line) => {
+      if (line.startsWith("• ")) {
+        if (!options) box.append((options = element("ul")));
+        options.append((at = element("li", line.slice(2))));
+        list = null;
+        return;
+      }
+      const step = line.match(/^\d+\. (.*)$/);
+      if (!step) {
+        at.append(element("div", line));
+        return;
+      }
+      if (!list) at.append((list = element("ol")));
+      list.append(element("li", step[1]));
+    });
+    return box;
+  }
+  function listFindings(table, list) {
+    table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do", "Consequences"], [1, 2], true));
+    list.forEach((f) => {
+      const cost = element("div");
+      cost.append(mark(f.gravity), ". ", f.consequences.includes("\n") ? stepList(f.consequences) : f.consequences);
+      table.append(row([
+        f.title, size(f.bytes),
+        f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
+        f.purgeable_bytes === null ? "" : f.confidence, stepList(f.advice), cost,
+      ], [1, 2]));
+    });
+  }
+  document.querySelectorAll(".gravity-key").forEach((key) => {
+    key.append("Consequences: ");
+    Object.entries(gravities).forEach(([gravity, [, , meaning]], i) => {
+      key.append(i ? " · " : "", mark(gravity), ` (${meaning})`);
+    });
   });
+  listFindings($("top-findings"), actionable.slice(0, 3));
+  listFindings($("all-findings"), actionable);
+  const rest = data.findings.filter((f) => !f.actionable).sort((a, b) => b.bytes - a.bytes);
+  $("other-findings").append(row(["Finding", "Size", "Why"], [1], true));
+  rest.forEach((f) => {
+    const why = f.advice.replace(/^Nothing to do[.:] */, "");
+    $("other-findings").append(row([f.title, size(f.bytes), why[0].toUpperCase() + why.slice(1)], [1]));
+  });
+  const tabOf = (page) => document.querySelector(`[data-page="${page}"]`);
+  $("more-findings").textContent = `See all ${data.findings.length} findings`;
+  $("more-findings").onclick = () => tabOf("findings").click();
 
   const db = data.database;
   $("pages").textContent =
@@ -246,7 +306,7 @@
       // The folder's own photos are one entry, so the parts add up to the total.
       if (own && sum(own.own) > 0 && list.length) {
         list.push({
-          name: "Photos in this folder", bytes: own.own, recoverable: own.own_recoverable, photos: own.own_photos,
+          name: "Photos in this folder", bytes: own.own, purgeable: own.own_purgeable, photos: own.own_photos,
           steps: own.own_steps, largest: own.own_largest,
         });
       }
@@ -337,19 +397,19 @@
   const inFolders = (e) => sum(e.bytes);
 
   // Sizes by kind; `short` heads the folder columns of the kinds.
-  function byKind(breakdown, kinds, short) {
+  function byKind(breakdown, kinds, short, purgeable = "Purgeable") {
     return breakdown && {
       heading: "By folder",
       measure: inFolders,
       sortBy: 2,
       summary(totals) {
-        totals.append(row(["Kind", "Size", "Recoverable", "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
+        totals.append(row(["Kind", "Size", purgeable, "Files", "Photos", "Folders"], [1, 2, 3, 4, 5], true));
         breakdown.kinds.forEach((k, i) => {
           if (!k.entries) return;
           const [id, title] = kinds[i];
           const label = title.replace(/^(AI|Previews): /, "");
           totals.append(row([
-            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.recoverable),
+            named(label[0].toUpperCase() + label.slice(1), typeSlots[id]), size(k.bytes), size(k.purgeable),
             count(k.entries), count(k.photos), count(k.folders),
           ], [1, 2, 3, 4, 5]));
         });
@@ -360,7 +420,7 @@
         return [
           ["Folder", (e) => e.name],
           ["Size", inFolders, size],
-          ["Recoverable", (e) => e.recoverable, size],
+          [purgeable, (e) => e.purgeable, size],
           ...shown.map((i) => [short[i], (e) => e.bytes[i], size]),
           ["Photos", (e) => e.photos, count],
         ];
@@ -374,30 +434,30 @@
     const unknown = () => "not estimated";
     return breakdown && {
       heading: "By folder, sized by what Clear All would remove",
-      measure: (e) => e.recoverable,
+      measure: (e) => e.purgeable,
       sortBy: 1,
       summary(totals) {
         const [both, allOnly, kept] = breakdown.kinds;
         const steps = both.entries + allOnly.entries + kept.entries;
         const bytes = both.bytes + allOnly.bytes + kept.bytes;
-        totals.append(row(["Clear History Steps choice", "Steps removed", "Recoverable", "Share of step data"], [1, 2, 3], true));
+        totals.append(row(["Clear History Steps choice", "Steps removed", "Purgeable", "Share of step data"], [1, 2, 3], true));
         totals.append(row([
           "All History Steps Except Last", count(both.entries + allOnly.entries),
-          size(both.recoverable + allOnly.recoverable), percent(both.recoverable + allOnly.recoverable, bytes),
+          size(both.purgeable + allOnly.purgeable), percent(both.purgeable + allOnly.purgeable, bytes),
         ], [1, 2, 3]));
         totals.append(row([
           "Develop History Steps Except Last", developKnown ? count(both.entries) : unknown(),
-          developKnown ? size(both.recoverable) : unknown(), developKnown ? percent(both.recoverable, bytes) : "",
+          developKnown ? size(both.purgeable) : unknown(), developKnown ? percent(both.purgeable, bytes) : "",
         ], [1, 2, 3]));
         totals.append(row(["All history now", `${count(steps)} steps`, size(bytes), ""], [1, 2, 3]));
       },
       columns(roots, open, listed) {
-        const share = (e) => percent(e.recoverable, sum(listed().map((x) => x.recoverable)));
+        const share = (e) => percent(e.purgeable, sum(listed().map((x) => x.purgeable)));
         return [
           ["Folder", (e) => e.name],
-          ["Clear All", (e) => e.recoverable, size],
+          ["Clear All", (e) => e.purgeable, size],
           ["Clear Develop", develop, developKnown ? size : unknown],
-          ["Share here", (e) => e.recoverable, (v) => share({ recoverable: v })],
+          ["Share here", (e) => e.purgeable, (v) => share({ purgeable: v })],
           ["History", inFolders, size],
           ["Steps", (e) => e.steps, count],
           ["Photos", (e) => e.photos, count],
@@ -409,7 +469,7 @@
   }
 
   showBreakdown("ai", data.ai, byKind(data.ai, data.ai_kinds,
-    ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"]));
+    ["Denoise", "Remove", "Remove, other", "Masks", "Other", "Unreferenced"], "History cleanup"));
   showBreakdown("previews", data.previews, byKind(data.previews, data.preview_kinds, ["Standard", "1:1",
     "Removed photos", "Other", "Thumbnails", "Database", "Smart, online", "Smart, not found", "Smart, removed",
     "Smart, other"]));
@@ -427,10 +487,10 @@
       drawMaps();
     };
   });
-  // Lets a link open a page or a group directly: report.html#advanced, #catalog
+  // Lets a link open a page or a group directly: report.html#database, #catalog
   const target = location.hash.slice(1);
-  if (target === "advanced" || (["ai", "previews", "history"].includes(target) && data[target])) {
-    document.querySelector(`[data-page="${target}"]`).click();
+  if (["findings", "database"].includes(target) || (["ai", "previews", "history"].includes(target) && data[target])) {
+    tabOf(target).click();
     // The hash also names the section, so the browser would scroll past the heading.
     addEventListener("load", () => setTimeout(() => scrollTo(0, 0)));
   }

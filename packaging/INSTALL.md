@@ -1,6 +1,6 @@
 # Installing LrChonkCat
 
-LrChonkCat is in early development. It reports how much disk space the catalog and the folders beside it use, and shows AI data, previews and develop history by folder, with an estimate of what you can recover from them.
+LrChonkCat is in early development. It reports how much disk space the catalog and the folders beside it use, and shows AI data, previews and develop history by folder, with an estimate of what you can purge from them.
 
 Tested with Lightroom Classic 16.1 on macOS. Windows has not been tested.
 

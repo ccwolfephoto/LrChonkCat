@@ -4,6 +4,7 @@
 //! catalog's develop settings, history, snapshots and before-settings refer to
 //! those keys. The database is opened read-only, with its log kept elsewhere.
 use crate::folders::{Breakdown, Tree};
+use crate::remedy::{remedy, Gravity, Remedy};
 use crate::run_dir::RunDir;
 use crate::Error;
 use flate2::read::ZlibDecoder;
@@ -15,14 +16,50 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
 
-/// The kinds of AI data: identifier, title and advice.
-pub const KINDS: [(&str, &str, &str); 6] = [
-    ("ai_denoise", "AI: Denoise", "Turn off Denoise where you do not need it, clear the history that refers to it, then Optimize Catalog and restart Lightroom."),
-    ("ai_remove", "AI: Remove, applied patches", "Delete Remove edits you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom."),
-    ("ai_variations", "AI: Remove, other results", "Alternatives to the applied result. History cleanup releases only those that current settings no longer refer to."),
-    ("ai_masks", "AI: Masks", "Delete masks you do not need, clear the history that refers to them, then Optimize Catalog and restart Lightroom."),
-    ("ai_other", "AI: Settings and other data", "Settings, depth maps and other data. History cleanup releases those that current settings no longer refer to."),
-    ("ai_unreferenced", "AI: Nothing refers to it", "Run Optimize Catalog and restart Lightroom."),
+/// The other way to be rid of an AI edit: keep its look and drop the raw.
+macro_rules! as_jpeg {
+    () => {
+        "• Or keep the look as JPEGs\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos to replace.\n3. Copy any raw files you may want to edit again somewhere else.\n4. Choose File > Export: JPEG, quality 100, no resizing, All Metadata.\n5. Import the JPEGs and check them.\n6. Select the raws and their virtual copies, choose Photo > Remove Photos, then Delete from Disk.\n7. Choose File > Optimize Catalog."
+    };
+}
+macro_rules! jpeg_cost {
+    () => {
+        "• Keeping JPEGs: the raw originals are deleted, so you cannot edit from raw again. History, virtual copies, snapshots and collection membership are lost, and flags may be."
+    };
+}
+
+/// The kinds of AI data: identifier, title and remedy.
+pub const KINDS: [(&str, &str, Remedy); 6] = [
+    ("ai_denoise", "AI: Denoise", remedy(
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos that do not need Denoise.\n3. In Develop, turn on Auto Sync and turn off Denoise in the Detail panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
+        Gravity::Permanent,
+        concat!("• Removing the edit: Those photos lose noise reduction and their earlier history steps. Denoise can be run again while you have the original, but it takes time for each photo and the result may differ.\n", jpeg_cost!()),
+    )),
+    ("ai_remove", "AI: Remove, applied patches", remedy(
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the other results too.\n", as_jpeg!()),
+        Gravity::Permanent,
+        concat!("• Removing the edit: What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
+    )),
+    ("ai_variations", "AI: Remove, other results", remedy(
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose Remove edits you do not need.\n3. In Develop, open each one and delete those edits with the Remove tool.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\nThis frees the applied patches too.\n", as_jpeg!()),
+        Gravity::Permanent,
+        concat!("• Removing the edit: What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.\n", jpeg_cost!()),
+    )),
+    ("ai_masks", "AI: Masks", remedy(
+        concat!("• Remove the edit\n1. In the Folders panel, click a folder that the AI Data tab lists. In the Library Filter bar, filter by Develop > Has AI.\n2. Select the photos whose masks you do not need.\n3. In Develop, open each one and delete those masks in the Masking panel.\n4. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n5. Choose File > Optimize Catalog.\n", as_jpeg!()),
+        Gravity::Permanent,
+        concat!("• Removing the edit: The adjustments made through those masks are lost, with earlier history steps. A mask made again may not match, and brushed changes have to be painted again.\n", jpeg_cost!()),
+    )),
+    ("ai_other", "AI: Settings and other data", remedy(
+        "1. In Catalog, click All Photographs. In Grid view, choose Edit > Select All.\n2. Choose Photo > Clear History Steps > Clear All History Steps Except Last.\n3. Choose File > Optimize Catalog.\nThis releases only what current settings no longer refer to.",
+        Gravity::Permanent,
+        "The cleared history steps are gone for good.",
+    )),
+    ("ai_unreferenced", "AI: Nothing refers to it", remedy(
+        "Choose File > Optimize Catalog.",
+        Gravity::None,
+        "No photo should change, since nothing was found that uses this data.",
+    )),
 ];
 const COUNT: usize = KINDS.len();
 const OTHER: usize = 4;
@@ -268,12 +305,12 @@ fn add_up(
         let used = uses.get(key);
         let kind = used.and_then(|u| u.kind).unwrap_or(UNREFERENCED);
         // Released by clearing all history but the newest step, or by Optimize.
-        let recoverable = match used {
+        let purgeable = match used {
             Some(u) if u.current || u.newest => 0,
             _ => bytes,
         };
         let images = used.map_or(&[][..], |u| &u.images);
-        tree.add(kind, bytes, recoverable, images)?;
+        tree.add(kind, bytes, purgeable, images)?;
     }
     Ok(tree.finish())
 }
