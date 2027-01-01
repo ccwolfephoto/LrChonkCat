@@ -4,6 +4,12 @@ LrChonkCat shows how much disk space the catalog and the folders beside it use, 
 
 Tested with Lightroom Classic 16.1 on macOS. Windows has not been tested.
 
+## Caution
+
+**You act on LrChonkCat's suggestions entirely at your own risk.** Many of them are destructive: they permanently delete edits, history, previews or even original photos, and cannot be undone. Read each one carefully, with its consequences, and make sure you understand it fully before you use it. If in doubt, do not do it. Back up your catalog **and your photos** first, and try it on a few photos before many.
+
+The suggestions have not all been tried in Lightroom, and the figures are estimates. LrChonkCat comes with no warranty of any kind; see the `LICENSE` file.
+
 ## Install
 
 1. Unzip the download and move the folder somewhere you will keep it. Lightroom runs the plugin from there.
