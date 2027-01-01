@@ -39,10 +39,9 @@ local function chooseOptions(context, catalogPath)
     end
 
     local f = LrView.osFactory()
-    local contents = {
-        bind_to_object = properties,
-        spacing = f:control_spacing(),
-        f:static_text { title = 'Catalog: ' .. catalogPath },
+    local how = {
+        title = 'How to analyze:',
+        fill_horizontal = 1,
         f:radio_button {
             title = 'Analyze a temporary copy (recommended)',
             value = LrView.bind 'mode',
@@ -53,15 +52,21 @@ local function chooseOptions(context, catalogPath)
             value = LrView.bind 'mode',
             checked_value = 'live',
         },
-        f:static_text { title = 'Break down by kind and folder:' },
     }
+    local what = { title = 'What to analyze:', fill_horizontal = 1 }
     for _, breakdown in ipairs(Analyzer.BREAKDOWNS) do
-        table.insert(contents, f:checkbox { title = breakdown.title, value = LrView.bind(breakdown.key) })
+        table.insert(what, f:checkbox { title = breakdown.title, value = LrView.bind(breakdown.key) })
     end
     local result = LrDialogs.presentModalDialog {
         title = title,
         actionVerb = 'Analyze',
-        contents = f:column(contents),
+        contents = f:column {
+            bind_to_object = properties,
+            spacing = f:control_spacing(),
+            f:static_text { title = 'Catalog: ' .. catalogPath },
+            f:group_box(how),
+            f:group_box(what),
+        },
     }
     if result == 'ok' then
         prefs.mode = properties.mode
