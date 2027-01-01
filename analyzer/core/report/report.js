@@ -156,17 +156,24 @@
     box.append(picture, element("b", label));
     return box;
   };
-  // Lines that start with a number are a list of steps; any other is a note.
+  // A line that starts with a bullet opens an alternative, lines that start
+  // with a number are its steps, and any other line is a note.
   function stepList(text) {
     const box = element("div");
-    let list = null;
+    let options = null, at = box, list = null;
     text.split("\n").forEach((line) => {
-      const step = line.match(/^\d+\. (.*)$/);
-      if (!step) {
-        box.append(element("div", line));
+      if (line.startsWith("• ")) {
+        if (!options) box.append((options = element("ul")));
+        options.append((at = element("li", line.slice(2))));
+        list = null;
         return;
       }
-      if (!list) box.append((list = element("ol")));
+      const step = line.match(/^\d+\. (.*)$/);
+      if (!step) {
+        at.append(element("div", line));
+        return;
+      }
+      if (!list) at.append((list = element("ol")));
       list.append(element("li", step[1]));
     });
     return box;
@@ -175,7 +182,7 @@
     table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do", "Consequences"], [1, 2], true));
     list.forEach((f) => {
       const cost = element("div");
-      cost.append(mark(f.gravity), ". ", f.consequences);
+      cost.append(mark(f.gravity), ". ", f.consequences.includes("\n") ? stepList(f.consequences) : f.consequences);
       table.append(row([
         f.title, size(f.bytes),
         f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),

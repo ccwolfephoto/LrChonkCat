@@ -385,7 +385,14 @@ fn ai_data_is_split_by_kind_and_folder() {
         .unwrap();
     assert_eq!(overhead["actionable"], false);
     let advice = denoise["advice"].as_str().unwrap();
-    assert!(advice.starts_with("1. Turn off Denoise"), "{advice}");
+    assert!(
+        advice.starts_with("• Remove the edit\n1. Turn off Denoise"),
+        "{advice}"
+    );
+    assert!(
+        advice.contains("• Or keep the look as JPEGs\n1."),
+        "{advice}"
+    );
 
     // Each folder is its own entries plus its subfolders.
     let total = |f: &serde_json::Value| -> u64 {
