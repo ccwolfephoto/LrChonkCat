@@ -377,10 +377,7 @@ fn ai_data_is_split_by_kind_and_folder() {
         }
     }
     let advice = denoise["advice"].as_str().unwrap();
-    assert!(
-        advice.contains("Also turning off Denoise: up to"),
-        "{advice}"
-    );
+    assert!(advice.starts_with("1. Turn off Denoise"), "{advice}");
 
     // Each folder is its own entries plus its subfolders.
     let total = |f: &serde_json::Value| -> u64 {

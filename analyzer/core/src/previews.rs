@@ -23,7 +23,7 @@ pub const KINDS: [(&str, &str, &str, Remedy); 10] = [
         "These are needed for browsing. New previews are smaller, and may look less sharp.",
     )),
     ("preview_full", "previews", "Previews: 1:1", remedy(
-        "Select the photos, then Library > Previews > Discard 1:1 Previews.",
+        "1. Select the photos.\n2. Choose Library > Previews > Discard 1:1 Previews.",
         Gravity::Minor,
         "Lightroom builds them again when you zoom in, after a short wait. It needs the original or a smart preview.",
     )),

@@ -154,6 +154,21 @@
     box.append(picture, element("b", label));
     return box;
   };
+  // Lines that start with a number are a list of steps; any other is a note.
+  function stepList(text) {
+    const box = element("div");
+    let list = null;
+    text.split("\n").forEach((line) => {
+      const step = line.match(/^\d+\. (.*)$/);
+      if (!step) {
+        box.append(element("div", line));
+        return;
+      }
+      if (!list) box.append((list = element("ol")));
+      list.append(element("li", step[1]));
+    });
+    return box;
+  }
   function listFindings(table, list) {
     table.append(row(["Finding", "Size", "Purgeable", "Confidence", "What you can do", "Consequences"], [1, 2], true));
     list.forEach((f) => {
@@ -162,7 +177,7 @@
       table.append(row([
         f.title, size(f.bytes),
         f.purgeable_bytes === null ? "not estimated" : size(f.purgeable_bytes),
-        f.purgeable_bytes === null ? "" : f.confidence, f.advice, cost,
+        f.purgeable_bytes === null ? "" : f.confidence, stepList(f.advice), cost,
       ], [1, 2]));
     });
   }

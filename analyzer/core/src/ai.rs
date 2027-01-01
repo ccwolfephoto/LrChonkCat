@@ -19,32 +19,32 @@ use std::path::Path;
 /// The kinds of AI data: identifier, title and remedy.
 pub const KINDS: [(&str, &str, Remedy); 6] = [
     ("ai_denoise", "AI: Denoise", remedy(
-        "Turn off Denoise where you do not need it, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+        "1. Turn off Denoise on photos that do not need it.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.",
         Gravity::Permanent,
         "Those photos lose noise reduction and their earlier history steps. Denoise can be run again while you have the original, but it takes time for each photo and the result may differ.",
     )),
     ("ai_remove", "AI: Remove, applied patches", remedy(
-        "Delete Remove edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom. This frees the alternative results too.",
+        "1. Delete the Remove edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\nThis frees the other results too.",
         Gravity::Permanent,
         "What was removed shows in the photo again, and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.",
     )),
     ("ai_variations", "AI: Remove, other results", remedy(
-        "These are alternatives to the applied result. Delete the Remove edit, use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This frees the applied patches too.",
+        "1. Delete the Remove edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.\nThis frees the applied patches too.",
         Gravity::Permanent,
         "What was removed shows in the photo again, and the alternative results and earlier history steps are gone. Removing it again may not give the same result, and a generative Remove needs an internet connection.",
     )),
     ("ai_masks", "AI: Masks", remedy(
-        "Delete masks you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+        "1. Delete the masks you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.",
         Gravity::Permanent,
         "The adjustments made through those masks are lost, with earlier history steps. A mask made again may not match, and brushed changes have to be painted again.",
     )),
     ("ai_other", "AI: Settings and other data", remedy(
-        "Use Clear All History Steps Except Last, then Optimize Catalog and restart Lightroom. This releases only what current settings no longer refer to.",
+        "1. Run Clear All History Steps Except Last.\n2. Run Optimize Catalog.\n3. Restart Lightroom.\nThis releases only what current settings no longer refer to.",
         Gravity::Permanent,
         "The cleared history steps are gone for good.",
     )),
     ("ai_unreferenced", "AI: Nothing refers to it", remedy(
-        "Run Optimize Catalog and restart Lightroom.",
+        "1. Run Optimize Catalog.\n2. Restart Lightroom.",
         Gravity::None,
         "No photo should change, since nothing was found that uses this data.",
     )),

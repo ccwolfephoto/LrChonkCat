@@ -143,7 +143,7 @@ How it is counted:
 - An entry has one kind, taken from the field names that refer to it, in the order of the table above.
 - An entry counts in one folder: that of the first photo (lowest id) that refers to it. Unreferenced entries go under "Unknown folder".
 - History cleanup releases what no current settings, snapshot, before-settings or newest history step refers to. That is the estimate for Clear All History Steps Except Last; the Develop choice is not estimated. The AI Data page shows this figure.
-- The Denoise, Remove and mask findings count their whole size as purgeable, since the user can also remove the edit. This is an upper bound: data shared with snapshots or virtual copies was not tested. Their advice gives both figures.
+- The Denoise, Remove and mask findings count their whole size as purgeable, since the user can also remove the edit. This is an upper bound: data shared with snapshots or virtual copies was not tested.
 - Root folders whose names differ at most in case are shown by their full paths.
 
 On the test catalog the whole analysis took 36 s with a peak of 109 MB of memory, and 432 MB of AI data was estimated purgeable.

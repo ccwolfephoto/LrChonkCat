@@ -82,7 +82,7 @@ fn finding(
 
 const CATALOG_TYPES: [(&str, &str, Remedy); 11] = [
     ("develop_history", "Develop history", remedy(
-        "Clear History Steps (Lightroom 16.0 or later), then run Optimize Catalog. Back up first.",
+        "1. Back up the catalog.\n2. Run Clear History Steps (Lightroom 16.0 or later).\n3. Run Optimize Catalog.",
         Gravity::Permanent,
         "Clearing cannot be undone: you can no longer step back to the cleared edits. The step kept as last is the newest, which may not be the one you went back to.",
     )),
@@ -225,10 +225,22 @@ fn estimate_history(history: &History, found: &mut Finding) {
         "The Develop choice is not estimated: no import or export step could be recognized."
             .to_string()
     };
+    let note = if history.develop_known {
+        String::new()
+    } else {
+        format!("\n{develop}")
+    };
+    let develop = if history.develop_known {
+        format!(" {develop}")
+    } else {
+        String::new()
+    };
     found.advice = format!(
-        "Clear All History Steps Except Last: about {}. {develop} {}",
-        size(all),
-        found.advice
+        "1. Back up the catalog.\n\
+         2. Run Clear History Steps (Lightroom 16.0 or later). \
+         Clear All History Steps Except Last: about {}.{develop}\n\
+         3. Run Optimize Catalog.{note}",
+        size(all)
     )
     .into();
 }
@@ -256,7 +268,7 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
             "AI data (Denoise, Remove, masks)",
             on_disk,
             remedy(
-                "Delete AI edits you do not need, use Clear All History Steps Except Last on those photos, then Optimize Catalog and restart Lightroom.",
+                "1. Delete the AI edits you do not need.\n2. Run Clear All History Steps Except Last on those photos.\n3. Run Optimize Catalog.\n4. Restart Lightroom.",
                 Gravity::Permanent,
                 "The deleted edits and earlier history steps are lost. Making an AI edit again takes time and may not give the same result.",
             ),
@@ -269,15 +281,8 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
         found.purgeable_bytes = Some(kind.purgeable);
         // Removing the edit itself releases all of its data, not only what
         // history alone still refers to.
-        if let Some(edit) = removable_edit(id) {
+        if removable_edit(id) {
             found.purgeable_bytes = Some(kind.bytes);
-            found.advice = format!(
-                "History cleanup alone: about {}. Also {edit}: up to {}. {}",
-                size(kind.purgeable),
-                size(kind.bytes),
-                remedy.steps
-            )
-            .into();
         }
         found.confidence = "medium";
         found.photo_count = kind.photos;
@@ -294,14 +299,12 @@ fn ai_findings(ai: Option<&Breakdown>, on_disk: u64, all: &mut Vec<Finding>) {
     ));
 }
 
-/// How to remove the edit behind a kind of AI data, if the user can.
-fn removable_edit(id: &str) -> Option<&'static str> {
-    match id {
-        "ai_denoise" => Some("turning off Denoise"),
-        "ai_remove" | "ai_variations" => Some("deleting the Remove edits"),
-        "ai_masks" => Some("deleting the masks"),
-        _ => None,
-    }
+/// Whether the user can remove the edit behind a kind of AI data.
+fn removable_edit(id: &str) -> bool {
+    matches!(
+        id,
+        "ai_denoise" | "ai_remove" | "ai_variations" | "ai_masks"
+    )
 }
 
 /// One finding for each kind of preview data, or one for each folder if they

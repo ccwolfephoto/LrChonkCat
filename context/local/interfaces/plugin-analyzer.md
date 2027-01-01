@@ -64,11 +64,11 @@ RFC 4180, UTF-8 without BOM, header row, comma separator, fields quoted when nee
 | `bytes` | Space used |
 | `purgeable_bytes` | Estimate; empty if unknown |
 | `confidence` | `high`, `medium`, `low` |
-| `advice` | Steps the user can take |
+| `advice` | Steps the user can take; several steps are numbered, one to a line |
 | `consequences` | What those steps mean for the workflow and data |
 | `gravity` | How serious the consequences are: `none`, `minor`, `moderate`, `permanent` |
 
-AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind. For `ai_denoise`, `ai_remove`, `ai_variations` and `ai_masks`, `purgeable_bytes` is the whole size, assuming the edit is removed, and the advice also gives what history cleanup alone releases. `report.json` keeps the history cleanup figure in `ai`.
+AI data has one finding for each kind: `ai_denoise`, `ai_remove`, `ai_variations`, `ai_masks`, `ai_other`, `ai_unreferenced` and `ai_overhead` (database files and overhead). Their sizes add up to `.lrcat-data`. If it cannot be broken down there is one finding, `ai_data`. Their `folder_count` counts folders holding that kind. For `ai_denoise`, `ai_remove`, `ai_variations` and `ai_masks`, `purgeable_bytes` is the whole size, assuming the edit is removed. `report.json` keeps the history cleanup figure in `ai`.
 
 Previews have `preview_standard`, `preview_full` (1:1), `preview_orphaned`, `preview_other`, `preview_root_pixels` and `preview_database`, which add up to `Previews.lrdata`. Smart previews have `smart_online`, `smart_offline`, `smart_orphaned` and `smart_other`, which add up to `Smart Previews.lrdata`. Without a breakdown there are the findings `previews` and `smart_previews`.
 
